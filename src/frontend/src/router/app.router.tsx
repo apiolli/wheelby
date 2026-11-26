@@ -20,6 +20,7 @@ import {
   HostRoute,
   LegalPage,
   MyVehiclesPage,
+  NotificationsPage,
   ProfilePage,
   VehicleFormPage,
   ReservationPage,
@@ -97,6 +98,8 @@ export const router = createBrowserRouter([
               },
               // Lo ven las dos partes de la reserva y el Administrador.
               { path: "reservas/:id", element: <ReservationPage /> },
+              // Bandeja de notificaciones: la ven los dos roles.
+              { path: "notificaciones", element: <NotificationsPage /> },
               // Cualquier otra ruta: 404 dentro del layout, con el header visible.
               { path: "*", element: <NotFoundPage /> },
               { path: "perfil/*", element: <ProfilePage /> },

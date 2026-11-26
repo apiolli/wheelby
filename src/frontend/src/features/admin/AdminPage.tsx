@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import Logo from "@/features/marketplace/header/Logo";
 import NotificationBell from "@/features/notifications/components/NotificationBell";
+import { useNotificationsPreview } from "@/features/notifications/hooks/useNotificationsPreview";
 import DocumentsSection from "@/features/profile/sections/DocumentsSection";
 import { initial } from "@/lib/format";
 import { ENTER } from "@/lib/motion";
@@ -84,6 +85,7 @@ export default function AdminPage() {
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const user = useSession((s) => s.user);
   const logout = useSession((s) => s.logout);
+  const unread = useNotificationsPreview().data?.unreadCount ?? 0;
 
   return (
     <div className="flex h-full flex-col">
@@ -98,7 +100,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         aria-label="Panel de administración"
         className="grid gap-0.5 px-3 pt-4"
       >
-        {ADMIN_NAV.map(({ to, label, icon: Icon, end }) => (
+        {ADMIN_NAV.map(({ to, label, icon: Icon, end, unreadCounter }) => (
           <NavLink
             key={to}
             to={to}
@@ -115,6 +117,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           >
             <Icon className="size-4.5 shrink-0" strokeWidth={1.8} />
             {label}
+            {unreadCounter && unread > 0 && (
+              <span className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] leading-5 font-bold text-primary-foreground tabular-nums">
+                <span className="sr-only">, sin leer: </span>
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>

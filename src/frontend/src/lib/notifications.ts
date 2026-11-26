@@ -132,3 +132,38 @@ export function formatRelative(iso: string, now: number) {
     return RELATIVE.format(Math.round(seconds / 86_400), "day");
   return SHORT_DATE.format(new Date(iso));
 }
+
+// Agrupación de la bandeja por día, en la hora local de quien la mira.
+const DAY_KEY = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const LONG_DAY = new Intl.DateTimeFormat("es-DO", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+const LONG_DAY_YEAR = new Intl.DateTimeFormat("es-DO", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const TIME = new Intl.DateTimeFormat("es-DO", { timeStyle: "short" });
+
+export const dayKey = (iso: string) => DAY_KEY(new Date(iso));
+
+// "Hoy", "Ayer" o "martes, 24 de noviembre" (con año si no es el actual).
+export function dayLabel(iso: string, now: number) {
+  const d = new Date(iso);
+  const today = new Date(now);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (DAY_KEY(d) === DAY_KEY(today)) return "Hoy";
+  if (DAY_KEY(d) === DAY_KEY(yesterday)) return "Ayer";
+  const text = (
+    d.getFullYear() === today.getFullYear() ? LONG_DAY : LONG_DAY_YEAR
+  ).format(d);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// "2:05 p. m."
+export const formatTime = (iso: string) => TIME.format(new Date(iso));

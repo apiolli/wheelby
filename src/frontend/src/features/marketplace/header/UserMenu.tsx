@@ -52,6 +52,9 @@ export default function UserMenu({ user }: { user: User }) {
           <MemberItems navigate={navigate} />
         )}
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => navigate("/notificaciones")}>
+          Notificaciones
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate("/perfil")}>
           Perfil
         </DropdownMenuItem>

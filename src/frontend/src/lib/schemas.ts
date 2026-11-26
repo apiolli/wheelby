@@ -226,3 +226,17 @@ export const photoSchema = documentSchema.refine(
   (f) => PHOTO_TYPES.includes(f.type),
   "Solo se admiten fotos JPG, PNG o WebP.",
 );
+
+// ---------- Bandeja de notificaciones ----------
+
+export const NOTIFICATION_FILTERS = ["todas", "no-leidas", "leidas"] as const;
+export type NotificationFilter = (typeof NOTIFICATION_FILTERS)[number];
+
+// ?filtro=todas|no-leidas|leidas&pagina=N. Un valor inválido se trata como "todas" y 1.
+export function parseNotificationParams(params: URLSearchParams) {
+  const filter = z
+    .enum(NOTIFICATION_FILTERS)
+    .catch("todas")
+    .parse(params.get("filtro"));
+  return { filter, page: pageParam(params) };
+}
