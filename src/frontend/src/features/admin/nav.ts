@@ -4,6 +4,7 @@ import {
   CalendarDays,
   FileText,
   LayoutDashboard,
+  Mail,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -22,6 +23,7 @@ export const ADMIN_NAV: {
   { to: "/admin/verificaciones", label: "Verificaciones", icon: BadgeCheck },
   { to: "/admin/reservas", label: "Reservas", icon: CalendarDays },
   { to: "/admin/documentos", label: "Documentos", icon: FileText },
+  { to: "/admin/correos", label: "Correos", icon: Mail },
   // La bandeja es la misma de los dos roles: vive fuera del panel, en /notificaciones.
   {
     to: "/notificaciones",

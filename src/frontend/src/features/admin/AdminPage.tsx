@@ -22,6 +22,7 @@ import { initial } from "@/lib/format";
 import { ENTER } from "@/lib/motion";
 import { useSession } from "@/stores/session.store";
 import { ADMIN_NAV } from "./nav";
+import EmailsSection from "./sections/EmailsSection";
 import OverviewSection from "./sections/OverviewSection";
 import ReservationsSection from "./sections/ReservationsSection";
 import UsersSection from "./sections/UsersSection";
@@ -74,6 +75,7 @@ export default function AdminPage() {
                 </div>
               }
             />
+            <Route path="correos" element={<EmailsSection />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </m.div>

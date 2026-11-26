@@ -46,4 +46,7 @@ export const queryKeys = {
   adminEmails: (status: EmailStatus | undefined, page: number) =>
     ["admin", "emails", status ?? "all", page] as const,
   adminEmail: (id: string) => ["admin", "emails", "detail", id] as const,
+  // Totales por estado (pageSize=1 → totalItems), aparte de las páginas de la lista.
+  adminEmailsCount: (status: EmailStatus) =>
+    ["admin", "emails", "count", status] as const,
 };
