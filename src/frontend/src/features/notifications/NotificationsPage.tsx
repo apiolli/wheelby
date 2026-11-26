@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { m, useReducedMotion } from "motion/react";
-import { CheckCheck, Inbox, Mail, RotateCw } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { Check, CheckCheck, Inbox, Mail, RotateCw } from "lucide-react";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { cn } from "cn";
 
 import { listNotifications } from "@/api/notifications.api";
@@ -24,6 +24,7 @@ import {
 } from "@/lib/schemas";
 import type { Notification } from "@/types/types";
 import NotificationIcon from "./components/NotificationIcon";
+import { useMarkNotificationRead } from "./hooks/useMarkNotificationRead";
 import { useNotificationsPreview } from "./hooks/useNotificationsPreview";
 
 const PAGE_SIZE = 20;
@@ -62,6 +63,15 @@ export default function NotificationsPage() {
   });
 
   const unread = list.data?.unreadCount ?? preview.data?.unreadCount;
+
+  // Al marcar la última de una página de "No leídas", se vuelve a la anterior.
+  if (list.data && list.data.items.length === 0 && page > 1) {
+    const back = new URLSearchParams(params);
+    if (page - 1 <= 1) back.delete("pagina");
+    else back.set("pagina", String(page - 1));
+    const search = back.toString();
+    return <Navigate to={search ? `?${search}` : "/notificaciones"} replace />;
+  }
 
   return (
     <main className="px-gutter pt-6 pb-16 md:pt-8">
@@ -216,9 +226,11 @@ function NotificationList({
             {group.label}
           </h2>
           <ul className="divide-y divide-border-soft overflow-hidden rounded-2xl border border-border-soft">
-            {group.items.map((n) => (
-              <NotificationRow key={n.id} notification={n} />
-            ))}
+            <AnimatePresence initial={false}>
+              {group.items.map((n) => (
+                <NotificationRow key={n.id} notification={n} />
+              ))}
+            </AnimatePresence>
           </ul>
         </section>
       ))}
@@ -231,10 +243,18 @@ function NotificationList({
 function NotificationRow({ notification: n }: { notification: Notification }) {
   const reduce = useReducedMotion();
   const to = notificationDestination(n);
+  const markRead = useMarkNotificationRead();
+  // Se marca antes de navegar, aunque el destino luego responda 403 o 404.
+  const open = () => {
+    if (!n.isRead) markRead.mutate(n);
+  };
 
   return (
     <m.li
       layout={reduce ? false : "position"}
+      // En "No leídas" la fila sale al marcarla; el resto se acomoda con layout.
+      exit={reduce ? undefined : { opacity: 0, x: 24 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
         "relative flex gap-3 px-4 py-4 transition-colors sm:gap-4 sm:px-5",
         to && "hover:bg-secondary/60 has-[a:focus-visible]:bg-secondary/60",
@@ -248,6 +268,7 @@ function NotificationRow({ notification: n }: { notification: Notification }) {
             {to ? (
               <Link
                 to={to}
+                onClick={open}
                 className="outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline"
               >
                 {n.title}
@@ -275,6 +296,17 @@ function NotificationRow({ notification: n }: { notification: Notification }) {
             <Mail className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             También por correo
           </p>
+        )}
+        {!n.isRead && (
+          // Hermano del enlace y por encima de su ::after, para que el clic no navegue.
+          <Button
+            variant="outline"
+            size="sm"
+            className="relative z-10 mt-3 rounded-full"
+            onClick={() => markRead.mutate(n)}
+          >
+            <Check /> Marcar como leída
+          </Button>
         )}
       </div>
     </m.li>

@@ -16,6 +16,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { formatRelative, notificationDestination } from "@/lib/notifications";
 import { useBellStore } from "@/stores/notifications.store";
 import type { Notification } from "@/types/types";
+import { useMarkNotificationRead } from "../hooks/useMarkNotificationRead";
 import { useNotificationsPreview } from "../hooks/useNotificationsPreview";
 import NotificationIcon from "./NotificationIcon";
 
@@ -122,6 +123,12 @@ function BellPanel({
   onClose: () => void;
 }) {
   const { data } = preview;
+  const markRead = useMarkNotificationRead();
+  // Se marca (optimista) y se cierra; el enlace, si lo hay, navega después.
+  const pick = (n: Notification) => {
+    markRead.mutate(n);
+    onClose();
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -173,7 +180,7 @@ function BellPanel({
                   key={n.id}
                   notification={n}
                   now={preview.dataUpdatedAt}
-                  onPick={onClose}
+                  onPick={() => pick(n)}
                 />
               ))}
             </AnimatePresence>
@@ -250,7 +257,10 @@ function PreviewItem({
           {body}
         </Link>
       ) : (
-        <div className={rowClass}>{body}</div>
+        // Sin destino: solo se marca como leída.
+        <button type="button" onClick={onPick} className={rowClass}>
+          {body}
+        </button>
       )}
     </m.li>
   );
