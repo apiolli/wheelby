@@ -10,6 +10,7 @@ import {
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { useHostStatus } from "@/features/host/useHostStatus";
+import NotificationBell from "@/features/notifications/components/NotificationBell";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useScrolled } from "@/hooks/useScrolled";
 import { HEADER_SPRING, SEARCH_LAYOUT_ID } from "@/lib/motion";
@@ -178,6 +179,7 @@ function MemberHeader({ user }: { user: User }) {
 
           <div className="flex items-center justify-end gap-1">
             <HostCta className="hidden xl:inline-flex" />
+            <NotificationBell />
             {userMenu}
           </div>
         </div>
@@ -247,6 +249,7 @@ function AdminHeader({ user }: { user: User }) {
           />
           <div className="flex items-center justify-end gap-2">
             <AdminPanelChip className="hidden lg:inline-flex" />
+            <NotificationBell />
             <UserMenu user={user} />
           </div>
         </div>

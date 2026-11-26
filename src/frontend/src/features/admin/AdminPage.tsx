@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import Logo from "@/features/marketplace/header/Logo";
+import NotificationBell from "@/features/notifications/components/NotificationBell";
 import DocumentsSection from "@/features/profile/sections/DocumentsSection";
 import { initial } from "@/lib/format";
 import { ENTER } from "@/lib/motion";
@@ -48,6 +49,7 @@ export default function AdminPage() {
         </Button>
         <Logo variant="symbol" to="/admin" className="[&_img]:size-8" />
         <span className="text-[15px] font-bold">Administración</span>
+        <NotificationBell className="ml-auto" />
       </header>
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left">
@@ -88,6 +90,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex h-16 items-center gap-2.5 px-5">
         <Logo variant="full" to="/admin" className="[&_img]:h-8" />
         <Badge variant="soft">Admin</Badge>
+        {/* En el menú móvil no: la barra superior ya tiene la suya. */}
+        {!onNavigate && <NotificationBell align="start" className="ml-auto" />}
       </div>
 
       <nav

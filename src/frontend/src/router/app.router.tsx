@@ -11,6 +11,7 @@ import { RegisterPage } from "@/features/auth/register/RegisterPage";
 import AuthLayout from "@/features/auth/shared/layout/AuthLayout";
 import { NotFoundPage } from "@/features/errors/ErrorPages";
 import RouteError from "@/features/errors/RouteError";
+import NotificationsSync from "@/features/notifications/components/NotificationsSync";
 import {
   AdminPage,
   AppLayout,
@@ -35,6 +36,8 @@ export const router = createBrowserRouter([
       <MotionRoot>
         <ScrollToTop />
         <OfflineBanner />
+        {/* Sondeo de notificaciones (solo con sesión): título de la pestaña y refrescos. */}
+        <NotificationsSync />
         <Outlet />
       </MotionRoot>
     ),
