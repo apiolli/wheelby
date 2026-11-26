@@ -24,6 +24,7 @@ import { useSession } from "@/stores/session.store";
 import { ADMIN_NAV } from "./nav";
 import EmailsSection from "./sections/EmailsSection";
 import OverviewSection from "./sections/OverviewSection";
+import ReportsSection from "./sections/ReportsSection";
 import ReservationsSection from "./sections/ReservationsSection";
 import UsersSection from "./sections/UsersSection";
 import VerificationsSection from "./sections/VerificationsSection";
@@ -76,6 +77,7 @@ export default function AdminPage() {
               }
             />
             <Route path="correos" element={<EmailsSection />} />
+            <Route path="reportes" element={<ReportsSection />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </m.div>

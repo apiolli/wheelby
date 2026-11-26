@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  BarChart3,
   Bell,
   CalendarDays,
   FileText,
@@ -24,6 +25,7 @@ export const ADMIN_NAV: {
   { to: "/admin/reservas", label: "Reservas", icon: CalendarDays },
   { to: "/admin/documentos", label: "Documentos", icon: FileText },
   { to: "/admin/correos", label: "Correos", icon: Mail },
+  { to: "/admin/reportes", label: "Reportes", icon: BarChart3 },
   // La bandeja es la misma de los dos roles: vive fuera del panel, en /notificaciones.
   {
     to: "/notificaciones",
