@@ -18,6 +18,7 @@ import { PROFILE_SECTIONS } from "./sections";
 import AccountSection from "./sections/AccountSection";
 import DocumentsSection from "./sections/DocumentsSection";
 import HostSection from "./sections/HostSection";
+import NotificationsSection from "./sections/NotificationsSection";
 import ReservationsSection from "./sections/ReservationsSection";
 import SecuritySection from "./sections/SecuritySection";
 
@@ -75,6 +76,7 @@ export default function ProfilePage() {
               <Route path="cuenta" element={<AccountSection />} />
               <Route path="seguridad" element={<SecuritySection />} />
               <Route path="documentos" element={<DocumentsSection />} />
+              <Route path="notificaciones" element={<NotificationsSection />} />
               {!admin && (
                 <>
                   <Route path="reservas" element={<ReservationsSection />} />

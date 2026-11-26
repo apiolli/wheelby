@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  Bell,
   CalendarDays,
   FileText,
   ShieldCheck,
@@ -43,6 +44,12 @@ export const PROFILE_SECTIONS: ProfileSection[] = [
     description: "Comparte tu vehículo",
     icon: BadgeCheck,
     standardOnly: true,
+  },
+  {
+    id: "notificaciones",
+    label: "Correo y avisos",
+    description: "Notificaciones por correo",
+    icon: Bell,
   },
   {
     id: "documentos",
