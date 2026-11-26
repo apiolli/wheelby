@@ -1,5 +1,6 @@
 import {
   ReservationStatus,
+  type EmailStatus,
   type PermissionRequestStatus,
   type Role,
   type UserStatus,
@@ -65,3 +66,16 @@ export const REQUEST_STATUS_VARIANT: Record<PermissionRequestStatus, Variant> =
     Applied: "success",
     Rejected: "destructive",
   };
+
+// Cola de correos (RF-NOT-11): Pendiente mostaza, Enviado verde y Fallido rojo.
+export const EMAIL_STATUS_LABEL: Record<EmailStatus, string> = {
+  Pending: "Pendiente",
+  Sent: "Enviado",
+  Failed: "Fallido",
+};
+
+export const EMAIL_STATUS_VARIANT: Record<EmailStatus, Variant> = {
+  Pending: "highlight",
+  Sent: "success",
+  Failed: "destructive",
+};

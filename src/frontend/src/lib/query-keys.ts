@@ -1,4 +1,4 @@
-import type { ReservationStatus } from "@/types/types";
+import type { EmailStatus, ReservationStatus } from "@/types/types";
 
 // Claves de TanStack Query, en un solo lugar para invalidar sin errores de tecleo.
 export const queryKeys = {
@@ -36,4 +36,14 @@ export const queryKeys = {
   adminRequests: ["admin", "requests"] as const,
   adminReservations: (status?: ReservationStatus, page?: number) =>
     ["admin", "reservations", status ?? "all", page ?? 1] as const,
+  // Todo lo de notificaciones cuelga de ["notifications"]: se invalida de una vez.
+  notificationsAll: ["notifications"] as const,
+  // Campana: las 5 últimas no leídas y el contador.
+  notificationsPreview: ["notifications", "preview"] as const,
+  notifications: (filter: string, page: number) =>
+    ["notifications", "list", filter, page] as const,
+  notificationPreferences: ["notifications", "preferences"] as const,
+  adminEmails: (status: EmailStatus | undefined, page: number) =>
+    ["admin", "emails", status ?? "all", page] as const,
+  adminEmail: (id: string) => ["admin", "emails", "detail", id] as const,
 };

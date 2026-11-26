@@ -80,5 +80,6 @@ export const ERROR_CODES = {
   vehicleInactive: "vehicle.inactive",
   vehicleNotFound: "vehicle.not-found",
   reservationNotFound: "reservation.not-found",
+  notificationNotFound: "notification.not-found",
   validation: "validation",
 } as const;
