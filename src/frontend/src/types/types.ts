@@ -245,3 +245,50 @@ export interface QueuedEmail {
   failedAt: string | null;
   lastError: string | null;
 }
+
+// ---------- Reportes (RF-REP-01 a 05) ----------
+
+// "all": el Administrador ve todo · "own": el Estándar ve solo lo suyo. Lo decide la API.
+export type ReportScope = "all" | "own";
+
+// GET /reports/permission-requests. period es "yyyy-MM" (UTC); solo vienen grupos con datos.
+export interface PermissionRequestsReportRow {
+  period: string;
+  status: PermissionRequestStatus | (string & {});
+  count: number;
+}
+
+export interface PermissionRequestsReport {
+  from: string;
+  to: string;
+  scope: ReportScope;
+  total: number;
+  rows: PermissionRequestsReportRow[];
+}
+
+// GET /reports/vehicle-revenue. Montos en DOP, los congelados al reservar.
+export interface VehicleRevenueReportRow {
+  vehicleId: string;
+  brand: string;
+  model: string;
+  plate: string;
+  reservations: number;
+  days: number;
+  totalAmount: number;
+  averageAmount: number;
+}
+
+export interface VehicleRevenueReportTotals {
+  reservations: number;
+  days: number;
+  totalAmount: number;
+}
+
+export interface VehicleRevenueReport {
+  from: string;
+  to: string;
+  scope: ReportScope;
+  currency: string;
+  totals: VehicleRevenueReportTotals;
+  rows: VehicleRevenueReportRow[];
+}

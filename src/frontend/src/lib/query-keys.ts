@@ -49,4 +49,9 @@ export const queryKeys = {
   // Totales por estado (pageSize=1 → totalItems), aparte de las páginas de la lista.
   adminEmailsCount: (status: EmailStatus) =>
     ["admin", "emails", "count", status] as const,
+  // Reportes: from y to tal como se envían a la API (to exclusivo).
+  permissionReport: (from: string, to: string) =>
+    ["reports", "permission-requests", from, to] as const,
+  revenueReport: (from: string, to: string) =>
+    ["reports", "vehicle-revenue", from, to] as const,
 };
