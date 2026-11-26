@@ -85,6 +85,7 @@ function MemberItems({ navigate }: { navigate: (to: string) => void }) {
         <>
           {item("/anfitrion/vehiculos", "Mis vehículos")}
           {item("/anfitrion/reservas", "Reservas recibidas")}
+          {item("/anfitrion/ingresos", "Ingresos")}
         </>
       ) : status === "pending" ? (
         item("/perfil/anfitrion", "Solicitud de anfitrión", false)
