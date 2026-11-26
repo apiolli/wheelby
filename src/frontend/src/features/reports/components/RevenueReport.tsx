@@ -16,7 +16,10 @@ import type { VehicleRevenueReportRow } from "@/types/types";
 import { useReportRange } from "../range";
 import BarList from "./BarList";
 import RangePicker from "./RangePicker";
+import RevenueTable from "./RevenueTable";
 import TotalCards from "./TotalCards";
+import ViewToggle from "./ViewToggle";
+import { useChartView } from "../view";
 
 // Ingresos por vehículo (RF-REP-02). Lo usan el anfitrión (scope "own": solo sus vehículos) y
 // el Administrador (scope "all"). El alcance lo decide la API; aquí no se filtra nada.
@@ -27,6 +30,7 @@ export default function RevenueReport({
   linkToVehicle: boolean;
 }) {
   const { api } = useReportRange();
+  const { table } = useChartView();
   const report = useQuery({
     queryKey: queryKeys.revenueReport(api.from, api.to),
     queryFn: () => getVehicleRevenueReport(api.from, api.to),
@@ -95,29 +99,36 @@ export default function RevenueReport({
               aria-labelledby="revenue-by-vehicle"
               className="rounded-2xl border border-border-soft bg-background p-5 md:p-6"
             >
-              <h2
-                id="revenue-by-vehicle"
-                className="mb-5 text-lg font-bold tracking-tight"
-              >
-                Por vehículo
-              </h2>
-              <BarList
-                label="Ingresos por vehículo"
-                items={data.rows.map((row) => ({
-                  id: row.vehicleId,
-                  value: row.totalAmount,
-                  valueText: formatPrice(row.totalAmount, currency),
-                  label: <VehicleName row={row} linked={linkToVehicle} />,
-                  details: (
-                    <>
-                      {row.reservations}{" "}
-                      {row.reservations === 1 ? "reserva" : "reservas"} ·{" "}
-                      {row.days} {row.days === 1 ? "día" : "días"} · promedio{" "}
-                      {formatPrice(row.averageAmount, currency)}
-                    </>
-                  ),
-                }))}
-              />
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <h2
+                  id="revenue-by-vehicle"
+                  className="text-lg font-bold tracking-tight"
+                >
+                  Por vehículo
+                </h2>
+                <ViewToggle />
+              </div>
+              {table ? (
+                <RevenueTable report={data} />
+              ) : (
+                <BarList
+                  label="Ingresos por vehículo"
+                  items={data.rows.map((row) => ({
+                    id: row.vehicleId,
+                    value: row.totalAmount,
+                    valueText: formatPrice(row.totalAmount, currency),
+                    label: <VehicleName row={row} linked={linkToVehicle} />,
+                    details: (
+                      <>
+                        {row.reservations}{" "}
+                        {row.reservations === 1 ? "reserva" : "reservas"} ·{" "}
+                        {row.days} {row.days === 1 ? "día" : "días"} · promedio{" "}
+                        {formatPrice(row.averageAmount, currency)}
+                      </>
+                    ),
+                  }))}
+                />
+              )}
             </section>
           )}
 

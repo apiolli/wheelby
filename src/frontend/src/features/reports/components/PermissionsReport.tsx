@@ -13,8 +13,11 @@ import { Loading, Skeleton } from "@/components/custom/Skeletons";
 import CountUp from "@/features/admin/components/CountUp";
 import { totalsByStatus, usePermissionReport } from "../permissions";
 import PermissionMonthBars from "./PermissionMonthBars";
+import PermissionTable from "./PermissionTable";
 import RangePicker from "./RangePicker";
 import TotalCards from "./TotalCards";
+import ViewToggle from "./ViewToggle";
+import { useChartView } from "../view";
 
 const ICONS: Record<string, LucideIcon> = {
   pending: Clock,
@@ -26,6 +29,7 @@ const ICONS: Record<string, LucideIcon> = {
 // la barra segmentada por mes. Solo del panel del Administrador.
 export default function PermissionsReport() {
   const report = usePermissionReport();
+  const { table } = useChartView();
   const data = report.data;
 
   return (
@@ -80,16 +84,23 @@ export default function PermissionsReport() {
               aria-labelledby="requests-by-month"
               className="rounded-2xl border border-border-soft bg-background p-5 md:p-6"
             >
-              <h2
-                id="requests-by-month"
-                className="mb-4 flex items-baseline justify-between gap-3 text-lg font-bold tracking-tight"
-              >
-                Por mes
-                <span className="text-[13px] font-normal text-muted-foreground tabular-nums">
-                  {data.total} en total
-                </span>
-              </h2>
-              <PermissionMonthBars rows={data.rows} />
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2
+                  id="requests-by-month"
+                  className="text-lg font-bold tracking-tight"
+                >
+                  Por mes{" "}
+                  <span className="text-[13px] font-normal text-muted-foreground tabular-nums">
+                    · {data.total} en total
+                  </span>
+                </h2>
+                <ViewToggle />
+              </div>
+              {table ? (
+                <PermissionTable rows={data.rows} />
+              ) : (
+                <PermissionMonthBars rows={data.rows} />
+              )}
             </section>
           )}
         </div>

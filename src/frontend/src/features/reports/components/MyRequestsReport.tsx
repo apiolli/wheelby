@@ -4,12 +4,16 @@ import { SectionError } from "@/components/custom/ErrorStates";
 import { Loading, Skeleton } from "@/components/custom/Skeletons";
 import { usePermissionReport } from "../permissions";
 import PermissionMonthBars from "./PermissionMonthBars";
+import PermissionTable from "./PermissionTable";
 import RangePicker from "./RangePicker";
+import ViewToggle from "./ViewToggle";
+import { useChartView } from "../view";
 
 // RF-REP-04: "Mis solicitudes" en /perfil/anfitrion. Es el mismo endpoint que el del panel; con
 // el token del rol Estándar la API responde scope "own" y solo cuenta las suyas.
 export default function MyRequestsReport() {
   const report = usePermissionReport();
+  const { table } = useChartView();
   const data = report.data;
 
   return (
@@ -44,7 +48,16 @@ export default function MyRequestsReport() {
               No has hecho solicitudes en este período.
             </p>
           ) : (
-            <PermissionMonthBars rows={data.rows} />
+            <>
+              <div className="mb-4 flex justify-end">
+                <ViewToggle />
+              </div>
+              {table ? (
+                <PermissionTable rows={data.rows} />
+              ) : (
+                <PermissionMonthBars rows={data.rows} />
+              )}
+            </>
           )}
         </div>
       )}
