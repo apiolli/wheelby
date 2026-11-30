@@ -36,7 +36,7 @@ Un Estándar **no** puede publicar hasta que un Administrador le apruebe el perm
 | `POST /reservations/{id}/reject` | `/reservations`, `RequireStandard` | F4: rechaza una reserva (`{ "reason": "..." }`). 204. |
 | `POST /reservations/{id}/start` | `/reservations`, `RequireStandard` | F5: inicia el alquiler. 204. |
 | `POST /reservations/{id}/complete` | `/reservations`, `RequireStandard` | F5: completa el alquiler. 204. |
-| `POST /reservations/{id}/cancel` | `/reservations`, `RequireStandard` | F5: cancela una reserva (`{ "reason": "..." }`). 204. |
+| `POST /reservations/{id}/cancel` | `/reservations`, `RequireStandard` | F5: cancela una reserva (`{ "reason": "..." }`, máximo 500 caracteres; más largo da 400, hallazgo H5 de la Asignación 3). 204. |
 | `GET /admin/reservations?status=&page=&pageSize=` | `/admin/reservations`, `RequireAdministrator` | F6: lista todas las reservas, opcionalmente filtradas por estado. 200. |
 | `GET /admin/reservations/{id}` | `/admin/reservations`, `RequireAdministrator` | Detalle de cualquier reserva para el Administrador. |
 | `PUT /vehicles/{id}` | `/vehicles`, `RequireStandard` | Edita el vehículo (solo el dueño). Cuerpo: `brand`, `model`, `year`, `plate`, `pricePerDay`, `type`, `city`, `description`. 204. Placa repetida → 409. El precio nuevo no cambia reservas ya hechas. |
