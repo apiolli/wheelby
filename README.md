@@ -519,14 +519,14 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **386 pruebas** en cuatro proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278:
+Son **401 pruebas** en cuatro proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278 y al cerrar la Práctica 5, 387; la Asignación 3 agregó 14 (ver abajo):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
 | `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 44 | `Failed: 0, Passed: 44` |
-| `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 60 | `Failed: 0, Passed: 60` |
-| `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 93 | `Failed: 0, Passed: 93` |
-| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 189 | `Failed: 0, Passed: 189` |
+| `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 66 | `Failed: 0, Passed: 66` |
+| `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 96 | `Failed: 0, Passed: 96` |
+| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 195 | `Failed: 0, Passed: 195` |
 
 Todas usan fechas y reloj fijos, siguen Arrange/Act/Assert, verifican un solo comportamiento, son independientes entre sí (cada una crea sus dobles y, con EF InMemory, una base con nombre único) y llevan el ID del requisito al inicio del nombre (`RF_DOC_0X_...`, `RF_GP_0X_...`, `RF_NEG_0X_...`, `RF_NOT_XX_...`, `RF_REP_0X_...`, `RD_XX_...`).
 
@@ -543,6 +543,17 @@ Abreviaturas: **N** = `Notifications.Test`, **P** = `Permissions.Test`, **W** = 
 | RF-REP-01 a 05 (P y W) | Agrupación por mes y estado, y por vehículo; varios registros dan una sola fila; el Estándar solo ve lo suyo y el Administrador todo; dos rangos dan resultados distintos; `to` es exclusivo; rango inválido da 400 por campo; excluye `Pending` y `Cancelled` y usa el monto congelado |
 
 **Pruebas previas adaptadas** (única excepción permitida): en `Wheelby.Test/Application/Priority3Tests.cs`, `El_handler_encola_el_correo_del_anfitrion_al_solicitar` y `Si_la_cola_falla_el_handler_no_propaga_la_excepcion` comprobaban que el aviso de reserva usaba `IEmailQueue`; ahora comprueban `INotificationPublisher`. Ninguna otra prueba previa cambió.
+
+### Pruebas de la Asignación 3 (auditoría)
+
+Cada una lleva el hallazgo en el nombre (`_H1_`, `_H2_`, `_H3_`, `_H5_`). Las que detectan el defecto fallan en el commit anterior a su corrección y pasan con ella; las de borde pasan en los dos (salidas en [docs/bitacora-asignacion-3.md](docs/bitacora-asignacion-3.md)). Se ejecutan solas con `dotnet test --filter "FullyQualifiedName~H1"`. Ninguna prueba previa cambió.
+
+| Hallazgo | Proyecto | Pruebas |
+|---|---|---|
+| H1 | P, N | Motivo de rechazo de 501 caracteres da 400 y sigue `Pending`; 500 se acepta; una resuelta prioriza 409. El motor recorta título y mensaje largos con `…` y no pierde la notificación ni el correo |
+| H2 | N | Inserción concurrente de la preferencia: relee y actualiza; si el reintento también choca, 409 controlado |
+| H3 | W | Una reserva que cruza de mes reparte días y monto por solape; la que empieza antes del rango cuenta por su parte; la que termina justo en `from` no cuenta |
+| H5 | W | Motivo de cancelación de 501 caracteres da 400 y no cambia el estado; 500 se acepta; una terminal prioriza 409 |
 
 ### Documents.Test (Práctica 4)
 
