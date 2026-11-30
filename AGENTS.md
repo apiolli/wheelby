@@ -2,7 +2,7 @@
 
 Documento de traspaso para cualquier agente que trabaje en este repositorio. Léelo completo antes de tocar código. Si algo de aquí contradice al código, manda el código: verifícalo y **avísale al estudiante**. El agente no edita este archivo (sección 2.3).
 
-> **Tarea actual: Práctica 5.** Notificaciones, cola de correos completa y reportes con agregación. Antes de escribir código lee `docs/criterios-notificaciones-reportes.md` (el contrato con el que se acepta el trabajo) y `docs/practica-5/tarea-agente.md` (diseño, rutas y orden de commits). Ver sección 12.
+> **Tarea actual: Asignación 3.** Auditoría y correcciones de la Práctica 5. Fuentes, en este orden: docs/bitacora-asignacion-3.md, el plan de la Asignación 3 y docs/criterios-notificaciones-reportes.md.
 
 Estado al 26 de noviembre de 2026, sobre `main` en `a1bb16a`.
 
@@ -34,17 +34,17 @@ Wheelby es un marketplace de alquiler de vehículos entre particulares, proyecto
 
 ### 2.2 Reglas de diseño (RD)
 
-| Regla | Qué exige |
-|---|---|
-| RD-03 | El Core nunca referencia a Wheelby. Wheelby usa el Core solo por sus `*.Contracts`. |
-| RD-04 | Los estados y transiciones de la reserva viven en un solo lugar: `ReservationStateMachine`. |
-| RD-06 | La autorización se decide en el servidor: política en el grupo de rutas y regla de acceso en el dominio o el handler. |
+| Regla | Qué exige                                                                                                                                |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| RD-03 | El Core nunca referencia a Wheelby. Wheelby usa el Core solo por sus `*.Contracts`.                                                      |
+| RD-04 | Los estados y transiciones de la reserva viven en un solo lugar: `ReservationStateMachine`.                                              |
+| RD-06 | La autorización se decide en el servidor: política en el grupo de rutas y regla de acceso en el dominio o el handler.                    |
 | RD-07 | Se validan todas las entradas: FluentValidation para la forma, dominio para las reglas. Rechazo controlado, nunca excepción sin manejar. |
-| RD-08 | Los errores no exponen detalles internos. `GlobalExceptionHandler` traduce `AppException` a `problem+json` con `code` y `traceId`. |
-| RD-09 | Persistencia en PostgreSQL con migraciones que aplica **solo la API** al arrancar. El Worker no migra. |
-| RD-10 | Secretos solo por variables de entorno desde `.env`, que no se versiona. Nada real en código, `Dockerfile`, compose, README ni commits. |
-| RD-11 | Fechas en UTC. El dominio recibe `utcNow` por parámetro y nunca lee el reloj. |
-| RD-12 | Las pruebas no levantan la aplicación ni necesitan PostgreSQL. |
+| RD-08 | Los errores no exponen detalles internos. `GlobalExceptionHandler` traduce `AppException` a `problem+json` con `code` y `traceId`.       |
+| RD-09 | Persistencia en PostgreSQL con migraciones que aplica **solo la API** al arrancar. El Worker no migra.                                   |
+| RD-10 | Secretos solo por variables de entorno desde `.env`, que no se versiona. Nada real en código, `Dockerfile`, compose, README ni commits.  |
+| RD-11 | Fechas en UTC. El dominio recibe `utcNow` por parámetro y nunca lee el reloj.                                                            |
+| RD-12 | Las pruebas no levantan la aplicación ni necesitan PostgreSQL.                                                                           |
 
 ### 2.3 Restricciones para el agente
 
@@ -63,6 +63,7 @@ Wheelby es un marketplace de alquiler de vehículos entre particulares, proyecto
 - `AGENTS.md`, `docs/criterios-notificaciones-reportes.md` y `docs/practica-5/tarea-agente.md`.
 - Las etiquetas, las ramas existentes y los commits de defectos.
 - El comportamiento de los seis frentes del README y la persistencia de documentos.
+- En la Asignación 3, las pruebas de reportes de la Práctica 5 que codificaban CA-REP-02.1 se pueden adaptar si el estudiante lo autoriza, y se listan en la bitácora. (No hizo falta: ninguna cambió.)
 
 **Partes que solo admiten agregados**
 
@@ -119,13 +120,13 @@ Wheelby es un marketplace de alquiler de vehículos entre particulares, proyecto
 
 Fuente única: `Wheelby.Domain/Reservations/ReservationStateMachine.cs`. Detalle en `docs/maquina-de-estados.md`.
 
-| Desde | Hacia | Actor | Condición |
-|---|---|---|---|
-| `Pending` | `Confirmed` | `Host` | `utcNow <= StartDate` |
-| `Pending` | `Cancelled` | `Renter`, `Host`, `System` | Renter/Host: `utcNow < StartDate`, motivo obligatorio si cancela el Host. System: expira cuando `utcNow >= StartDate` |
-| `Confirmed` | `InProgress` | `Host` | `StartDate <= utcNow <= EndDate` |
-| `Confirmed` | `Cancelled` | `Renter`, `Host` | `utcNow < StartDate`, motivo obligatorio si cancela el Host |
-| `InProgress` | `Completed` | `Host` | `utcNow >= EndDate` |
+| Desde        | Hacia        | Actor                      | Condición                                                                                                             |
+| ------------ | ------------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Pending`    | `Confirmed`  | `Host`                     | `utcNow <= StartDate`                                                                                                 |
+| `Pending`    | `Cancelled`  | `Renter`, `Host`, `System` | Renter/Host: `utcNow < StartDate`, motivo obligatorio si cancela el Host. System: expira cuando `utcNow >= StartDate` |
+| `Confirmed`  | `InProgress` | `Host`                     | `StartDate <= utcNow <= EndDate`                                                                                      |
+| `Confirmed`  | `Cancelled`  | `Renter`, `Host`           | `utcNow < StartDate`, motivo obligatorio si cancela el Host                                                           |
+| `InProgress` | `Completed`  | `Host`                     | `utcNow >= EndDate`                                                                                                   |
 
 - **Prohibida explícita:** `InProgress → Cancelled` (409).
 - **Terminales:** `Completed` y `Cancelled`.
@@ -159,7 +160,7 @@ docker build --target test .                  # sin instalar .NET
 cd src/backend && dotnet test                 # con el SDK de .NET 10
 ```
 
-Estado actual: **278 pruebas** en verde (Documents 44, Permissions 71, Wheelby 163) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
+Estado actual: **401 pruebas** en verde (Documents 44, Notifications 66, Permissions 96, Wheelby 195) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
 
 Convenciones de las pruebas:
 
@@ -176,12 +177,12 @@ Convenciones de las pruebas:
 
 **No muevas estas etiquetas.**
 
-| Etiqueta | Commit | Qué evaluaba | Notas |
-|---|---|---|---|
-| `practica-1` | `7f6b415` | Control de acceso | — |
-| `practica-2` y `-defecto-1` a `6` | `f94a718` | Gestión de permisos, suite y defectos plantados | — |
-| `practica-3` y `-defecto-1` a `4` | `5d889eb` | Módulo de negocio, suite de la máquina, prueba de integración con Permissions, defectos 1 a 4 | En esa etiqueta, F2 a F4 dan 500 contra PostgreSQL (`IReadOnlySet.Contains` no se traducía a SQL). Se corrigió después (`4b1061d`) sin mover la etiqueta, por plazo. Estimación: 7.25 de 8. |
-| `practica-4` | `5e63db4` | Manejador de documentos, contenedor con un comando, volúmenes, API externa con clave por entorno, seis frentes | Falta en el README el «ejemplo real de respuesta» de la API externa. Estimación: entre 7.25 y 8 de 8. |
+| Etiqueta                          | Commit    | Qué evaluaba                                                                                                   | Notas                                                                                                                                                                                       |
+| --------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `practica-1`                      | `7f6b415` | Control de acceso                                                                                              | —                                                                                                                                                                                           |
+| `practica-2` y `-defecto-1` a `6` | `f94a718` | Gestión de permisos, suite y defectos plantados                                                                | —                                                                                                                                                                                           |
+| `practica-3` y `-defecto-1` a `4` | `5d889eb` | Módulo de negocio, suite de la máquina, prueba de integración con Permissions, defectos 1 a 4                  | En esa etiqueta, F2 a F4 dan 500 contra PostgreSQL (`IReadOnlySet.Contains` no se traducía a SQL). Se corrigió después (`4b1061d`) sin mover la etiqueta, por plazo. Estimación: 7.25 de 8. |
+| `practica-4`                      | `5e63db4` | Manejador de documentos, contenedor con un comando, volúmenes, API externa con clave por entorno, seis frentes | Falta en el README el «ejemplo real de respuesta» de la API externa. Estimación: entre 7.25 y 8 de 8.                                                                                       |
 
 Los commits de defecto **nunca** se integran a `main`: cuelgan solo de su etiqueta.
 
@@ -222,6 +223,10 @@ Ordenados por prioridad sugerida.
   - Su clon está en `C:\Users\DELL\Desktop\ITLA\P3\vehicle-marketplace\wheelby`.
 - **En entornos de agente en la nube** con proxy HTTPS propio, `dotnet restore` dentro de `docker build` falla por certificado. Para probar, usa una copia local del Dockerfile que confíe en el certificado del proxy **solo en la etapa `build`**, y nunca la commitees.
 - **Las etiquetas** no se pueden subir desde algunas sesiones de agente (el proxy de git lo bloquea). En ese caso, prepara un script para que el estudiante las suba desde su máquina.
+- Todo texto libre que viaja a otro módulo tiene un largo máximo validado en su dominio de origen, menor o igual que el del destino. El destino recorta, nunca descarta. (H1 y H5 de la Asignación 3.)
+- Toda unidad de trabajo traduce 23505 a ConflictException. Un «leer y, si no existe, insertar» por clave tiene un camino de reintento o un upsert. (H2.)
+- Un reporte por período reparte por solape, no por fecha de inicio. (H3.)
+- Cada criterio incluye entradas vacías, fuera de rango y largas, el caso sin destinatarios y la concurrencia. (H1 a H4.)
 
 ---
 
@@ -236,20 +241,20 @@ Ordenados por prioridad sugerida.
 
 ## 10. Dónde está cada cosa
 
-| Necesito | Archivo |
-|---|---|
-| Guía de ejecución y verificación (lo que sigue el profesor) | `README.md` |
-| Variables de configuración | `README.md` sección 8 y `.env.example` |
-| Criterios de Control de acceso y cola de correos | `docs/control-acceso/README.md` |
-| Criterios de Gestión de permisos | `docs/gestion-permisos/README.md` |
-| Rutas, formato de respuestas y códigos de error del negocio | `docs/wheelby/README.md` |
-| Máquina de estados | `docs/maquina-de-estados.md` |
-| Pendientes del backend (checklist) | `docs/wheelby/pendientes-backend.md` |
-| Frontend | `src/frontend/README.md` |
-| Defectos plantados de cada práctica y qué prueba los detecta | `README.md` sección «Defectos» |
-| Criterios de aceptación de la Práctica 5 | `docs/criterios-notificaciones-reportes.md` |
-| Diseño y orden de trabajo de la Práctica 5 | `docs/practica-5/tarea-agente.md` |
-| Notificaciones: diseño y verificación (lo crea la P5) | `docs/notificaciones/README.md` |
+| Necesito                                                     | Archivo                                     |
+| ------------------------------------------------------------ | ------------------------------------------- |
+| Guía de ejecución y verificación (lo que sigue el profesor)  | `README.md`                                 |
+| Variables de configuración                                   | `README.md` sección 8 y `.env.example`      |
+| Criterios de Control de acceso y cola de correos             | `docs/control-acceso/README.md`             |
+| Criterios de Gestión de permisos                             | `docs/gestion-permisos/README.md`           |
+| Rutas, formato de respuestas y códigos de error del negocio  | `docs/wheelby/README.md`                    |
+| Máquina de estados                                           | `docs/maquina-de-estados.md`                |
+| Pendientes del backend (checklist)                           | `docs/wheelby/pendientes-backend.md`        |
+| Frontend                                                     | `src/frontend/README.md`                    |
+| Defectos plantados de cada práctica y qué prueba los detecta | `README.md` sección «Defectos»              |
+| Criterios de aceptación de la Práctica 5                     | `docs/criterios-notificaciones-reportes.md` |
+| Diseño y orden de trabajo de la Práctica 5                   | `docs/practica-5/tarea-agente.md`           |
+| Notificaciones: diseño y verificación (lo crea la P5)        | `docs/notificaciones/README.md`             |
 
 ---
 
@@ -269,11 +274,11 @@ Ordenados por prioridad sugerida.
 
 **Qué se entrega:** la etiqueta `practica-5`, el último hito del cuatrimestre.
 
-| Pieza | Requisitos | Resumen |
-|---|---|---|
-| Notificaciones | RF-NOT-01 a 07 | Bandeja interna propia y correo por cada notificación. Crear una solicitud de permiso notifica a los Administradores activos; resolverla notifica al solicitante (con el motivo si se rechaza). Las transiciones de reserva pasan por el motor; el evento documentado es "solicitar una reserva notifica al anfitrión". Cada usuario puede desactivar su correo. |
-| Cola de correos | RF-NOT-08 a 13 | Máximo de **5 intentos** (`Notifications__MaxEmailAttempts`) y luego `Failed` con su último error. El Administrador consulta la cola (sin el cuerpo). Ejecución manual con `docker compose run --rm worker --once`, sin duplicar envíos. |
-| Reportes | RF-REP-01 a 05 | `GET /reports/permission-requests` (solicitudes por mes y estado) y `GET /reports/vehicle-revenue` (ingresos y días por vehículo), con `from`/`to` y agregación en PostgreSQL. El Estándar ve solo lo suyo. |
+| Pieza           | Requisitos     | Resumen                                                                                                                                                                                                                                                                                                                                                          |
+| --------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notificaciones  | RF-NOT-01 a 07 | Bandeja interna propia y correo por cada notificación. Crear una solicitud de permiso notifica a los Administradores activos; resolverla notifica al solicitante (con el motivo si se rechaza). Las transiciones de reserva pasan por el motor; el evento documentado es "solicitar una reserva notifica al anfitrión". Cada usuario puede desactivar su correo. |
+| Cola de correos | RF-NOT-08 a 13 | Máximo de **5 intentos** (`Notifications__MaxEmailAttempts`) y luego `Failed` con su último error. El Administrador consulta la cola (sin el cuerpo). Ejecución manual con `docker compose run --rm worker --once`, sin duplicar envíos.                                                                                                                         |
+| Reportes        | RF-REP-01 a 05 | `GET /reports/permission-requests` (solicitudes por mes y estado) y `GET /reports/vehicle-revenue` (ingresos y días por vehículo), con `from`/`to` y agregación en PostgreSQL. El Estándar ve solo lo suyo.                                                                                                                                                      |
 
 **Decisiones ya tomadas** (no se discuten en la implementación):
 

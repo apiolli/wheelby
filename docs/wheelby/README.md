@@ -36,7 +36,7 @@ Un Estándar **no** puede publicar hasta que un Administrador le apruebe el perm
 | `POST /reservations/{id}/reject` | `/reservations`, `RequireStandard` | F4: rechaza una reserva (`{ "reason": "..." }`). 204. |
 | `POST /reservations/{id}/start` | `/reservations`, `RequireStandard` | F5: inicia el alquiler. 204. |
 | `POST /reservations/{id}/complete` | `/reservations`, `RequireStandard` | F5: completa el alquiler. 204. |
-| `POST /reservations/{id}/cancel` | `/reservations`, `RequireStandard` | F5: cancela una reserva (`{ "reason": "..." }`). 204. |
+| `POST /reservations/{id}/cancel` | `/reservations`, `RequireStandard` | F5: cancela una reserva (`{ "reason": "..." }`, máximo 500 caracteres; más largo da 400, hallazgo H5 de la Asignación 3). 204. |
 | `GET /admin/reservations?status=&page=&pageSize=` | `/admin/reservations`, `RequireAdministrator` | F6: lista todas las reservas, opcionalmente filtradas por estado. 200. |
 | `GET /admin/reservations/{id}` | `/admin/reservations`, `RequireAdministrator` | Detalle de cualquier reserva para el Administrador. |
 | `PUT /vehicles/{id}` | `/vehicles`, `RequireStandard` | Edita el vehículo (solo el dueño). Cuerpo: `brand`, `model`, `year`, `plate`, `pricePerDay`, `type`, `city`, `description`. 204. Placa repetida → 409. El precio nuevo no cambia reservas ya hechas. |
@@ -290,7 +290,7 @@ Con `StartDate` en el pasado y `EndDate` en el futuro respecto a `utcNow`, `POST
 | ---- | ---------------- | -------- |
 | `GET /reports/vehicle-revenue?from=yyyy-MM-dd&to=yyyy-MM-dd` | `/reports`, sesión (los dos roles) | 200 `{ from, to, scope, currency: "DOP", totals: { reservations, days, totalAmount }, rows }`. Una fila por vehículo con `vehicleId`, `brand`, `model`, `plate`, `reservations`, `days`, `totalAmount` y `averageAmount` (redondeado a 2 decimales), de mayor a menor `totalAmount`. |
 
-- Solo cuentan las reservas `Confirmed`, `InProgress` o `Completed` cuya `StartDate` está en `[from, to)` (UTC). `Pending` y `Cancelled` no generan ingreso. Los montos son los congelados en la reserva.
+- Cuentan las reservas `Confirmed`, `InProgress` o `Completed` que **se solapan** con `[from, to)` (UTC): `StartDate < to` y `EndDate > from`. Cada una aporta la parte proporcional al solape: `days` = horas de solape / 24 y `totalAmount` = `TotalAmount × solape / duración`, los dos en **decimales** y redondeados a 2 al final (hallazgo H3 de la Asignación 3; antes toda la reserva caía en el mes de su `StartDate`). `reservations` cuenta las reservas que se solapan. `Pending` y `Cancelled` no generan ingreso. Los montos son los congelados en la reserva.
 - `scope = "own"` para el Estándar: solo sus vehículos (un inquilino sin vehículos recibe `rows` vacío y totales en 0). `scope = "all"` para el Administrador, aunque no entre a `/vehicles` ni a `/reservations`.
 - La agregación (join con `Vehicles`, `GROUP BY`, `COUNT` y `SUM`) la hace PostgreSQL: `VehicleRevenueReportStore` no carga las reservas a memoria.
 - `from` o `to` ausentes, con otro formato, o `from >= to` → 400 con el error por campo.

@@ -103,6 +103,13 @@ public sealed class Reservation : AggregateRoot<Guid>
         var trimmed = cancellationReason?.Trim();
         var reason = string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
 
+        // Hallazgo H5 (Asignación 3): /cancel no validaba el largo y PostgreSQL rechazaba
+        // el motivo (columna de 500) con un 500. Va después de la máquina de estados para
+        // respetar el orden 404 → 403 → 409 → 400, y sirve a /cancel y a /reject.
+        if (reason?.Length > CancellationReasonMaxLength)
+            throw new InvalidReservationDataException(
+                $"El motivo no puede exceder los {CancellationReasonMaxLength} caracteres.");
+
         if (target == ReservationStatus.Cancelled)
             CancellationReason = reason;
 

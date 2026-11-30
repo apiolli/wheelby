@@ -51,8 +51,15 @@ internal sealed class PublishNotificationCommandHandler(
                 continue;
             }
 
+            // Hallazgo H1 (Asignación 3): un texto largo se recorta, nunca hace perder el aviso.
+            // El correo usa el título y el mensaje ya recortados.
             var notification = Notification.Create(
-                recipientId, request.Type, request.Title, request.Message, request.ReferenceId, utcNow);
+                recipientId,
+                request.Type,
+                Fit(request.Title, Notification.TitleMaxLength),
+                Fit(request.Message, Notification.MessageMaxLength),
+                request.ReferenceId,
+                utcNow);
 
             if (!emailDisabled.Contains(recipientId))
             {
@@ -70,6 +77,18 @@ internal sealed class PublishNotificationCommandHandler(
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return created;
+    }
+
+    public const string Ellipsis = "…";
+
+    // Recorta al máximo terminando en "…". Un texto que ya cabe no cambia.
+    internal static string? Fit(string? text, int maxLength)
+    {
+        var trimmed = text?.Trim();
+        if (trimmed is null || trimmed.Length <= maxLength)
+            return trimmed;
+
+        return trimmed[..(maxLength - Ellipsis.Length)].TrimEnd() + Ellipsis;
     }
 
     // Texto plano en español: saludo, el mensaje y una línea fija.

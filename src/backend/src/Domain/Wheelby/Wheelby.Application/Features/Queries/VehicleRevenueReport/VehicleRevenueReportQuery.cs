@@ -17,11 +17,11 @@ public sealed record VehicleRevenueRow(
     string Model,
     string Plate,
     int Reservations,
-    int Days,
+    decimal Days,
     decimal TotalAmount,
     decimal AverageAmount);
 
-public sealed record VehicleRevenueTotals(int Reservations, int Days, decimal TotalAmount);
+public sealed record VehicleRevenueTotals(int Reservations, decimal Days, decimal TotalAmount);
 
 // Montos en DOP, los congelados en cada reserva. scope: "all" (Administrador) u "own".
 public sealed record VehicleRevenueReportDTO(
@@ -54,10 +54,17 @@ internal sealed class VehicleRevenueReportQueryHandler(
 
         var groups = await reports.SumByVehicleAsync(range.StartUtc, range.EndUtc, ownerId, cancellationToken);
 
+        // Hallazgo H3 (Asignación 3): días y monto prorrateados por solape, redondeados a 2 al final.
         var rows = groups
-            .Select(g => new VehicleRevenueRow(
-                g.VehicleId, g.Brand, g.Model, g.Plate, g.Reservations, g.Days, g.TotalAmount,
-                g.Reservations == 0 ? 0m : decimal.Round(g.TotalAmount / g.Reservations, 2, MidpointRounding.AwayFromZero)))
+            .Select(g => new
+            {
+                Group = g,
+                Days = Round2(g.Days),
+                TotalAmount = Round2(g.TotalAmount),
+            })
+            .Select(x => new VehicleRevenueRow(
+                x.Group.VehicleId, x.Group.Brand, x.Group.Model, x.Group.Plate, x.Group.Reservations, x.Days, x.TotalAmount,
+                x.Group.Reservations == 0 ? 0m : Round2(x.TotalAmount / x.Group.Reservations)))
             .OrderByDescending(r => r.TotalAmount)
             .ThenBy(r => r.Plate, StringComparer.Ordinal)
             .ToList();
@@ -67,4 +74,6 @@ internal sealed class VehicleRevenueReportQueryHandler(
 
         return new VehicleRevenueReportDTO(range.From, range.To, isAdministrator ? "all" : "own", Currency, totals, rows);
     }
+
+    private static decimal Round2(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
 }

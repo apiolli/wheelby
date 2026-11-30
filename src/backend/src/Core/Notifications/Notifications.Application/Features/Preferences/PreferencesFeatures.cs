@@ -4,6 +4,7 @@ using MediatR;
 using Notifications.Application.Abstractions;
 using Notifications.Domain.Inbox;
 using Shared.Application.Abstractions;
+using SharedKernel.Exceptions;
 
 namespace Notifications.Application.Features.Preferences;
 
@@ -48,11 +49,26 @@ internal sealed class UpdateMyPreferencesCommandHandler(
         var preference = await preferences.GetAsync(currentUser.Id, cancellationToken);
 
         if (preference is null)
+        {
             await preferences.AddAsync(
                 NotificationPreference.Create(currentUser.Id, emailEnabled, clock.UtcNow), cancellationToken);
-        else
-            preference.SetEmailEnabled(emailEnabled, clock.UtcNow);
 
+            try
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                return Unit.Value;
+            }
+            catch (ConflictException)
+            {
+                // Hallazgo H2 (Asignación 3): otra petición del mismo usuario insertó la fila
+                // entre la lectura y el guardado. Se relee y se actualiza una sola vez más;
+                // si vuelve a fallar, sale el 409 controlado, nunca un 500.
+                preference = await preferences.GetAsync(currentUser.Id, cancellationToken)
+                    ?? throw new ConflictException("No se pudo guardar la preferencia. Vuelve a intentarlo.");
+            }
+        }
+
+        preference.SetEmailEnabled(emailEnabled, clock.UtcNow);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Unit.Value;
     }

@@ -263,7 +263,7 @@ Se necesitan dos tokens: el **token de Estándar** (`POST /auth/login` con el us
 | `POST /permissions/demo-action` | Sí, con la concesión | — | 200 con permiso, 403 sin permiso |
 | `GET /admin/permissions/requests?page=1&pageSize=20` | `Administrator` | — | 200, solicitudes pendientes de todos |
 | `POST /admin/permissions/requests/{id}/approve` | `Administrator` | — | 204 |
-| `POST /admin/permissions/requests/{id}/reject` | `Administrator` | `{ "reason": "..." }` | 204 |
+| `POST /admin/permissions/requests/{id}/reject` | `Administrator` | `{ "reason": "..." }` (obligatorio, máximo 500 caracteres) | 204 |
 
 **Crear y aprobar una solicitud**
 
@@ -519,14 +519,14 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **386 pruebas** en cuatro proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278:
+Son **401 pruebas** en cuatro proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278 y al cerrar la Práctica 5, 387; la Asignación 3 agregó 14 (ver abajo):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
 | `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 44 | `Failed: 0, Passed: 44` |
-| `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 60 | `Failed: 0, Passed: 60` |
-| `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 93 | `Failed: 0, Passed: 93` |
-| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 189 | `Failed: 0, Passed: 189` |
+| `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 66 | `Failed: 0, Passed: 66` |
+| `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 96 | `Failed: 0, Passed: 96` |
+| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 195 | `Failed: 0, Passed: 195` |
 
 Todas usan fechas y reloj fijos, siguen Arrange/Act/Assert, verifican un solo comportamiento, son independientes entre sí (cada una crea sus dobles y, con EF InMemory, una base con nombre único) y llevan el ID del requisito al inicio del nombre (`RF_DOC_0X_...`, `RF_GP_0X_...`, `RF_NEG_0X_...`, `RF_NOT_XX_...`, `RF_REP_0X_...`, `RD_XX_...`).
 
@@ -543,6 +543,17 @@ Abreviaturas: **N** = `Notifications.Test`, **P** = `Permissions.Test`, **W** = 
 | RF-REP-01 a 05 (P y W) | Agrupación por mes y estado, y por vehículo; varios registros dan una sola fila; el Estándar solo ve lo suyo y el Administrador todo; dos rangos dan resultados distintos; `to` es exclusivo; rango inválido da 400 por campo; excluye `Pending` y `Cancelled` y usa el monto congelado |
 
 **Pruebas previas adaptadas** (única excepción permitida): en `Wheelby.Test/Application/Priority3Tests.cs`, `El_handler_encola_el_correo_del_anfitrion_al_solicitar` y `Si_la_cola_falla_el_handler_no_propaga_la_excepcion` comprobaban que el aviso de reserva usaba `IEmailQueue`; ahora comprueban `INotificationPublisher`. Ninguna otra prueba previa cambió.
+
+### Pruebas de la Asignación 3 (auditoría)
+
+Cada una lleva el hallazgo en el nombre (`_H1_`, `_H2_`, `_H3_`, `_H5_`). Las que detectan el defecto fallan en el commit anterior a su corrección y pasan con ella; las de borde pasan en los dos (salidas en [docs/bitacora-asignacion-3.md](docs/bitacora-asignacion-3.md)). Se ejecutan solas con `dotnet test --filter "FullyQualifiedName~H1"`. Ninguna prueba previa cambió.
+
+| Hallazgo | Proyecto | Pruebas |
+|---|---|---|
+| H1 | P, N | Motivo de rechazo de 501 caracteres da 400 y sigue `Pending`; 500 se acepta; una resuelta prioriza 409. El motor recorta título y mensaje largos con `…` y no pierde la notificación ni el correo |
+| H2 | N | Inserción concurrente de la preferencia: relee y actualiza; si el reintento también choca, 409 controlado |
+| H3 | W | Una reserva que cruza de mes reparte días y monto por solape; la que empieza antes del rango cuenta por su parte; la que termina justo en `from` no cuenta |
+| H5 | W | Motivo de cancelación de 501 caracteres da 400 y no cambia el estado; 500 se acepta; una terminal prioriza 409 |
 
 ### Documents.Test (Práctica 4)
 
@@ -825,6 +836,8 @@ Hacen falta: el **token de Admin A** (`Admin__Email` y `Admin__Password` del `.e
    SELECT "Subject", "Body" FROM notifications."QueuedEmails" WHERE "To" = '<correo de Ana>' ORDER BY "CreatedAt" DESC LIMIT 1;
    ```
 
+5. **Motivo largo** (hallazgo H1 de la Asignación 3): el motivo tiene como máximo **500 caracteres**. Con otra solicitud `Pending` de Ana, un `reason` de 501 caracteres → **400** y la solicitud sigue `Pending`; con 500 → **204** y Ana recibe la notificación con el motivo completo. Ningún texto largo hace perder un aviso: el motor recorta el título a 200 y el mensaje a 4000 caracteres, terminando en `…`.
+
 Comprobación en la base (cómo abrir `psql`: sección 3):
 
 ```sql
@@ -868,7 +881,7 @@ ORDER BY n."CreatedAt" DESC;
 ### 12.5 Desactivar el correo
 
 1. Con el **token de anfitrión**, `GET /notifications/preferences` → **200** `{ "emailEnabled": true }`.
-2. `PUT /notifications/preferences` con `{ "emailEnabled": false }` → **204**. `GET /notifications/preferences` → `{ "emailEnabled": false }`.
+2. `PUT /notifications/preferences` con `{ "emailEnabled": false }` → **204**. `GET /notifications/preferences` → `{ "emailEnabled": false }`. Varias peticiones simultáneas del mismo usuario responden **204** (o **409** controlado), nunca 500, y queda una sola fila (hallazgo H2 de la Asignación 3).
 3. Cuenta los correos del anfitrión:
 
    ```sql
@@ -928,7 +941,7 @@ Dos reportes con **agregación en PostgreSQL** (`GROUP BY` con `COUNT` y `SUM` t
 | Ruta | Módulo | Qué responde |
 |---|---|---|
 | `GET /reports/permission-requests?from=&to=` | Gestión de permisos (Core) | `{ from, to, scope, total, rows: [{ period, status, count }] }`: solicitudes por mes UTC (`yyyy-MM`) y estado, solo combinaciones con `count > 0`, ordenadas por `period` y `status` |
-| `GET /reports/vehicle-revenue?from=&to=` | Wheelby (negocio) | `{ from, to, scope, currency: "DOP", totals, rows }`: una fila por vehículo con `vehicleId`, `brand`, `model`, `plate`, `reservations`, `days`, `totalAmount` y `averageAmount` |
+| `GET /reports/vehicle-revenue?from=&to=` | Wheelby (negocio) | `{ from, to, scope, currency: "DOP", totals, rows }`: una fila por vehículo con `vehicleId`, `brand`, `model`, `plate`, `reservations`, `days` (decimal), `totalAmount` y `averageAmount`. Cada reserva cuenta por la parte que se solapa con el rango |
 
 `scope` es `"all"` para el Administrador y `"own"` para el Estándar: en el de permisos cuenta solo sus solicitudes, y en el de ingresos solo sus vehículos.
 
@@ -951,20 +964,32 @@ Con los datos de la sección 12.2:
 
 **Pregunta que responde:** *¿cuánto generó cada vehículo y cuántos días estuvo alquilado en un período?* Le sirve al anfitrión para saber qué vehículo le rinde más, y al Administrador para ver el movimiento de toda la plataforma.
 
-Solo cuentan las reservas `Confirmed`, `InProgress` o `Completed` cuya `StartDate` está en el rango; `Pending` y `Cancelled` no generan ingreso. Los montos son los **congelados en la reserva**, no el precio actual del vehículo. Las filas van de mayor a menor `totalAmount`; `averageAmount = totalAmount / reservations`, redondeado a 2 decimales, y `totals` suma `reservations`, `days` y `totalAmount`.
+Cuentan las reservas `Confirmed`, `InProgress` o `Completed` que **se solapan** con el rango (`StartDate < to` y `EndDate > from`); `Pending` y `Cancelled` no generan ingreso. Cada reserva aporta **la parte proporcional al solape** (hallazgo H3 de la Asignación 3; antes toda la reserva caía en el mes de su `StartDate`):
+
+- `solape = min(EndDate, to) − max(StartDate, from)` y `duración = EndDate − StartDate`;
+- `days` = suma de las horas de solape / 24, en **decimales**;
+- `totalAmount` = suma de `TotalAmount × solape / duración`;
+- `reservations` = cuántas reservas se solapan con el rango.
+
+`days` y `totalAmount` se redondean a 2 decimales al final. Los montos son los **congelados en la reserva**, no el precio actual del vehículo. Las filas van de mayor a menor `totalAmount`; `averageAmount = totalAmount / reservations`, redondeado a 2 decimales, y `totals` suma `reservations`, `days` y `totalAmount`. La agregación (`GROUP BY`, `SUM` y el mínimo y máximo con `CASE`) la hace PostgreSQL.
 
 Con los datos del frente 6 y de la sección 12.3 (vehículo de 2500 DOP por día):
 
 1. Con el **token de anfitrión**, confirma una segunda reserva en otro mes: el inquilino hace `POST /reservations` con `{ "vehicleId": "<vehículo>", "start": "2030-02-10T10:00:00Z", "end": "2030-02-13T10:00:00Z" }` y el anfitrión `POST /reservations/<reserva 2>/confirm` → **204**.
 2. Con el **token de anfitrión**, `GET /reports/vehicle-revenue?from=2030-01-01&to=2030-02-01` → **200**, `scope = "own"`: una fila para el vehículo con las reservas de enero que estén `Confirmed`, `InProgress` o `Completed` (la del frente 6, si no la iniciaste: `reservations = 1`, `days = 2`, `totalAmount = 5000`).
-3. `GET /reports/vehicle-revenue?from=2030-02-01&to=2030-03-01` → la reserva de febrero (`reservations = 1`, `days = 3`, `totalAmount = 7500`): **dos rangos, dos resultados distintos**. Una reserva con `StartDate` exactamente igual a `to` no se incluye.
+3. `GET /reports/vehicle-revenue?from=2030-02-01&to=2030-03-01` → la reserva de febrero (`reservations = 1`, `days = 3`, `totalAmount = 7500`): **dos rangos, dos resultados distintos**. Una reserva con `StartDate` exactamente igual a `to`, o con `EndDate` exactamente igual a `from`, no se incluye.
+   **Reserva que cruza de mes:** el inquilino reserva del `2030-03-30T10:00:00Z` al `2030-04-04T10:00:00Z` (5 días, 12 500 DOP) y el anfitrión la confirma. `from=2030-03-01&to=2030-04-01` → `days = 1.58` y `totalAmount = 3958.33` (38 h); `from=2030-04-01&to=2030-05-01` → `days = 3.42` y `totalAmount = 8541.67` (82 h). Entre los dos suman 5 días y 12 500.
 4. Con el **token de inquilino** (no tiene vehículos), `GET /reports/vehicle-revenue?from=2030-01-01&to=2031-01-01` → **200** con `rows` vacío y totales en 0.
 5. Con el **token de Admin A**, la misma ruta → `scope = "all"` con los vehículos de todos los anfitriones. El Administrador puede consultarlo aunque reciba 403 en `/vehicles` y `/reservations`.
 6. Compáralo con:
 
    ```sql
-   SELECT "VehicleId", count(*), sum("Days"), sum("TotalAmount") FROM wheelby."Reservations"
-   WHERE "Status" IN ('Confirmed','InProgress','Completed') AND "StartDate" >= '2030-01-01' AND "StartDate" < '2031-01-01'
+   SELECT "VehicleId", count(*),
+          round((sum(extract(epoch FROM least("EndDate", '2031-01-01') - greatest("StartDate", '2030-01-01'))) / 86400)::numeric, 2) AS days,
+          round(sum("TotalAmount" * extract(epoch FROM least("EndDate", '2031-01-01') - greatest("StartDate", '2030-01-01'))
+                    / extract(epoch FROM "EndDate" - "StartDate")), 2) AS total
+   FROM wheelby."Reservations"
+   WHERE "Status" IN ('Confirmed','InProgress','Completed') AND "StartDate" < '2031-01-01' AND "EndDate" > '2030-01-01'
    GROUP BY 1;
    ```
 

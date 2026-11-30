@@ -7,6 +7,10 @@ namespace Permissions.Domain.PermissionRequests;
 // y solo cambia a través de TransitionTo, que consulta a PermissionRequestStateMachine.
 public sealed class PermissionRequest : AggregateRoot<Guid>
 {
+    // Hallazgo H1 (Asignación 3): el motivo viaja al motor de notificaciones, así que
+    // tiene un tope en su origen, igual que el de las reservas.
+    public const int RejectionReasonMaxLength = 500;
+
     public Guid RequesterId { get; private set; }
     public string PermissionCode { get; private set; } = default!;
     public PermissionRequestStatus Status { get; private set; }
@@ -54,6 +58,12 @@ public sealed class PermissionRequest : AggregateRoot<Guid>
         // Si la máquina rechaza, el estado no cambia.
         PermissionRequestStateMachine.Validate(this, target, actor, resolverId, utcNow, rejectionReason);
 
+        // Después de la máquina, para respetar el orden 404 → 403 → 409 → 400.
+        var trimmedReason = rejectionReason?.Trim();
+        if (target == PermissionRequestStatus.Rejected && trimmedReason?.Length > RejectionReasonMaxLength)
+            throw new InvalidPermissionRequestDataException(
+                $"El motivo del rechazo no puede exceder los {RejectionReasonMaxLength} caracteres.");
+
         if (target == PermissionRequestStatus.Approved)
         {
             ApproverId = resolverId;
@@ -64,7 +74,7 @@ public sealed class PermissionRequest : AggregateRoot<Guid>
         {
             ApproverId = resolverId;
             ResolvedAt = utcNow;
-            RejectionReason = rejectionReason?.Trim();
+            RejectionReason = trimmedReason;
         }
 
         Status = target;
