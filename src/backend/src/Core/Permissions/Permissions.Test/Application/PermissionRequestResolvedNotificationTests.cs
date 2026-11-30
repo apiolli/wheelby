@@ -29,10 +29,10 @@ public sealed class PermissionRequestResolvedNotificationTests
 
     private static ApprovePermissionRequestCommandHandler Aprobar(Escenario e, Guid adminId)
         => new(e.Requests, new FakePermissionGrantRepository(), new RecordingUnitOfWork(),
-            new FixedCurrentUser(adminId), new FixedClock(Resuelta), e.Engine.Notifier);
+            new FixedCurrentUser(adminId), new FixedClock(Resuelta), new RecordingAuditTrail(), e.Engine.Notifier);
 
     private static RejectPermissionRequestCommandHandler Rechazar(Escenario e, Guid adminId)
-        => new(e.Requests, new RecordingUnitOfWork(), new FixedCurrentUser(adminId), new FixedClock(Resuelta),
+        => new(e.Requests, new RecordingUnitOfWork(), new FixedCurrentUser(adminId), new FixedClock(Resuelta), new RecordingAuditTrail(),
             e.Engine.Notifier);
 
     [Fact]

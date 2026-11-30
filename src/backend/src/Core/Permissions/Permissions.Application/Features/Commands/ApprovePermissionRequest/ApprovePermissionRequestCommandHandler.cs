@@ -1,4 +1,7 @@
 using AccessControl.Contracts;
+using Audit.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+using Permissions.Application.Common;
 using MediatR;
 using Permissions.Application.Abstractions;
 using Permissions.Domain.PermissionGrants;
@@ -14,6 +17,7 @@ internal sealed class ApprovePermissionRequestCommandHandler(
     IPermissionsUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IClock clock,
+    [FromKeyedServices(PermissionsAudit.TrailKey)] IAuditTrail auditTrail,
     // RF-NOT-02: opcional y al final para que las pruebas previas sigan compilando sin cambios.
     IPermissionRequestNotifier? notifier = null) : IRequestHandler<ApprovePermissionRequestCommand, Unit>
 {
@@ -30,6 +34,7 @@ internal sealed class ApprovePermissionRequestCommandHandler(
                 "No puedes resolver tu propia solicitud de permiso.");
 
         var utcNow = clock.UtcNow;
+        var before = PermissionsAudit.Before(permissionRequest);
 
         // Aprobar y aplicar, y crear la concesión, todo en la misma operación.
         permissionRequest.Approve(currentUser.Id, utcNow);
@@ -42,6 +47,9 @@ internal sealed class ApprovePermissionRequestCommandHandler(
             utcNow);
 
         await grants.AddAsync(grant, cancellationToken);
+
+        // RF-AUD-02: el registro entra en el mismo SaveChanges; si falla uno, no se guarda ninguno.
+        auditTrail.Record(PermissionsAudit.Approved(permissionRequest, before, currentUser, utcNow));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         // Solo si se guardó: un 403, 404 o 409 sale antes y no notifica (CA-NOT-02.3).

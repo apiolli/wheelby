@@ -11,6 +11,9 @@ COPY src/backend/src/Core/AccessControl/AccessControl.Application/AccessControl.
 COPY src/backend/src/Core/AccessControl/AccessControl.Contracts/AccessControl.Contracts.csproj src/backend/src/Core/AccessControl/AccessControl.Contracts/
 COPY src/backend/src/Core/AccessControl/AccessControl.Domain/AccessControl.Domain.csproj src/backend/src/Core/AccessControl/AccessControl.Domain/
 COPY src/backend/src/Core/AccessControl/AccessControl.Infrastructure/AccessControl.Infrastructure.csproj src/backend/src/Core/AccessControl/AccessControl.Infrastructure/
+COPY src/backend/src/Core/Audit/Audit.Application/Audit.Application.csproj src/backend/src/Core/Audit/Audit.Application/
+COPY src/backend/src/Core/Audit/Audit.Contracts/Audit.Contracts.csproj src/backend/src/Core/Audit/Audit.Contracts/
+COPY src/backend/src/Core/Audit/Audit.Infrastructure/Audit.Infrastructure.csproj src/backend/src/Core/Audit/Audit.Infrastructure/
 COPY src/backend/src/Core/Documents/Documents.Application/Documents.Application.csproj src/backend/src/Core/Documents/Documents.Application/
 COPY src/backend/src/Core/Documents/Documents.Contracts/Documents.Contracts.csproj src/backend/src/Core/Documents/Documents.Contracts/
 COPY src/backend/src/Core/Documents/Documents.Domain/Documents.Domain.csproj src/backend/src/Core/Documents/Documents.Domain/

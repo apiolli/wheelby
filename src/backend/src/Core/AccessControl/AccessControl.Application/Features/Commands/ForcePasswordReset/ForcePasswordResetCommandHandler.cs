@@ -1,7 +1,10 @@
 using AccessControl.Application.Abstractions;
 using AccessControl.Application.Common;
+using AccessControl.Contracts;
 using AccessControl.Domain.Users;
+using Audit.Contracts;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 using Notifications.Contracts;
 using Shared.Application.Abstractions;
 using SharedKernel.Exceptions;
@@ -14,7 +17,9 @@ internal sealed class ForcePasswordResetCommandHandler(
     IOneTimeTokenGenerator tokenGenerator,
     IPasswordHasher passwordHasher,
     IEmailQueue emailQueue,
-    IClock clock) : IRequestHandler<ForcePasswordResetCommand, Unit>
+    IClock clock,
+    ICurrentUser currentUser,
+    [FromKeyedServices(UserAudit.TrailKey)] IAuditTrail auditTrail) : IRequestHandler<ForcePasswordResetCommand, Unit>
 {
     public async Task<Unit> Handle(ForcePasswordResetCommand request, CancellationToken cancellationToken)
     {
@@ -28,6 +33,9 @@ internal sealed class ForcePasswordResetCommandHandler(
         user.ForcePasswordReset(unusableHash, code.Hash, utcNow);
 
         await SessionRevocation.RevokeAllAsync(sessions, user.Id, utcNow, cancellationToken);
+
+        // RF-AUD-05: registro del Administrador. Cuando el usuario use el código queda otro, el suyo.
+        auditTrail.Record(UserAudit.PasswordResetForced(user, UserAudit.Actor(currentUser), utcNow));
         await users.SaveChangesAsync(cancellationToken);
 
         await emailQueue.EnqueueAsync(

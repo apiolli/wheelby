@@ -23,6 +23,7 @@
   <!-- RD-12: la prueba de integración de notificaciones de Permissions usa el directorio real sobre InMemory. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Permissions.Test" />
+    <InternalsVisibleTo Include="AccessControl.Test" />
   </ItemGroup>
 
   <PropertyGroup>

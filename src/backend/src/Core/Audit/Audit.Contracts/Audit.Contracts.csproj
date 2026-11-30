@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Compromiso de diseño: el mapeo común (AuditModel) y DbContextAuditTrail viven aquí
+       para que cada módulo escriba en su propio SaveChanges sin depender de Audit.Infrastructure.
+       Por eso Contracts depende de EF Core Relational, alineado en 10.0.12 como el resto del repo. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.12" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
