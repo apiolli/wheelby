@@ -930,7 +930,7 @@ Dos reportes con **agregación en PostgreSQL** (`GROUP BY` con `COUNT` y `SUM` t
 | Ruta | Módulo | Qué responde |
 |---|---|---|
 | `GET /reports/permission-requests?from=&to=` | Gestión de permisos (Core) | `{ from, to, scope, total, rows: [{ period, status, count }] }`: solicitudes por mes UTC (`yyyy-MM`) y estado, solo combinaciones con `count > 0`, ordenadas por `period` y `status` |
-| `GET /reports/vehicle-revenue?from=&to=` | Wheelby (negocio) | `{ from, to, scope, currency: "DOP", totals, rows }`: una fila por vehículo con `vehicleId`, `brand`, `model`, `plate`, `reservations`, `days`, `totalAmount` y `averageAmount` |
+| `GET /reports/vehicle-revenue?from=&to=` | Wheelby (negocio) | `{ from, to, scope, currency: "DOP", totals, rows }`: una fila por vehículo con `vehicleId`, `brand`, `model`, `plate`, `reservations`, `days` (decimal), `totalAmount` y `averageAmount`. Cada reserva cuenta por la parte que se solapa con el rango |
 
 `scope` es `"all"` para el Administrador y `"own"` para el Estándar: en el de permisos cuenta solo sus solicitudes, y en el de ingresos solo sus vehículos.
 
@@ -953,20 +953,32 @@ Con los datos de la sección 12.2:
 
 **Pregunta que responde:** *¿cuánto generó cada vehículo y cuántos días estuvo alquilado en un período?* Le sirve al anfitrión para saber qué vehículo le rinde más, y al Administrador para ver el movimiento de toda la plataforma.
 
-Solo cuentan las reservas `Confirmed`, `InProgress` o `Completed` cuya `StartDate` está en el rango; `Pending` y `Cancelled` no generan ingreso. Los montos son los **congelados en la reserva**, no el precio actual del vehículo. Las filas van de mayor a menor `totalAmount`; `averageAmount = totalAmount / reservations`, redondeado a 2 decimales, y `totals` suma `reservations`, `days` y `totalAmount`.
+Cuentan las reservas `Confirmed`, `InProgress` o `Completed` que **se solapan** con el rango (`StartDate < to` y `EndDate > from`); `Pending` y `Cancelled` no generan ingreso. Cada reserva aporta **la parte proporcional al solape** (hallazgo H3 de la Asignación 3; antes toda la reserva caía en el mes de su `StartDate`):
+
+- `solape = min(EndDate, to) − max(StartDate, from)` y `duración = EndDate − StartDate`;
+- `days` = suma de las horas de solape / 24, en **decimales**;
+- `totalAmount` = suma de `TotalAmount × solape / duración`;
+- `reservations` = cuántas reservas se solapan con el rango.
+
+`days` y `totalAmount` se redondean a 2 decimales al final. Los montos son los **congelados en la reserva**, no el precio actual del vehículo. Las filas van de mayor a menor `totalAmount`; `averageAmount = totalAmount / reservations`, redondeado a 2 decimales, y `totals` suma `reservations`, `days` y `totalAmount`. La agregación (`GROUP BY`, `SUM` y el mínimo y máximo con `CASE`) la hace PostgreSQL.
 
 Con los datos del frente 6 y de la sección 12.3 (vehículo de 2500 DOP por día):
 
 1. Con el **token de anfitrión**, confirma una segunda reserva en otro mes: el inquilino hace `POST /reservations` con `{ "vehicleId": "<vehículo>", "start": "2030-02-10T10:00:00Z", "end": "2030-02-13T10:00:00Z" }` y el anfitrión `POST /reservations/<reserva 2>/confirm` → **204**.
 2. Con el **token de anfitrión**, `GET /reports/vehicle-revenue?from=2030-01-01&to=2030-02-01` → **200**, `scope = "own"`: una fila para el vehículo con las reservas de enero que estén `Confirmed`, `InProgress` o `Completed` (la del frente 6, si no la iniciaste: `reservations = 1`, `days = 2`, `totalAmount = 5000`).
-3. `GET /reports/vehicle-revenue?from=2030-02-01&to=2030-03-01` → la reserva de febrero (`reservations = 1`, `days = 3`, `totalAmount = 7500`): **dos rangos, dos resultados distintos**. Una reserva con `StartDate` exactamente igual a `to` no se incluye.
+3. `GET /reports/vehicle-revenue?from=2030-02-01&to=2030-03-01` → la reserva de febrero (`reservations = 1`, `days = 3`, `totalAmount = 7500`): **dos rangos, dos resultados distintos**. Una reserva con `StartDate` exactamente igual a `to`, o con `EndDate` exactamente igual a `from`, no se incluye.
+   **Reserva que cruza de mes:** el inquilino reserva del `2030-03-30T10:00:00Z` al `2030-04-04T10:00:00Z` (5 días, 12 500 DOP) y el anfitrión la confirma. `from=2030-03-01&to=2030-04-01` → `days = 1.58` y `totalAmount = 3958.33` (38 h); `from=2030-04-01&to=2030-05-01` → `days = 3.42` y `totalAmount = 8541.67` (82 h). Entre los dos suman 5 días y 12 500.
 4. Con el **token de inquilino** (no tiene vehículos), `GET /reports/vehicle-revenue?from=2030-01-01&to=2031-01-01` → **200** con `rows` vacío y totales en 0.
 5. Con el **token de Admin A**, la misma ruta → `scope = "all"` con los vehículos de todos los anfitriones. El Administrador puede consultarlo aunque reciba 403 en `/vehicles` y `/reservations`.
 6. Compáralo con:
 
    ```sql
-   SELECT "VehicleId", count(*), sum("Days"), sum("TotalAmount") FROM wheelby."Reservations"
-   WHERE "Status" IN ('Confirmed','InProgress','Completed') AND "StartDate" >= '2030-01-01' AND "StartDate" < '2031-01-01'
+   SELECT "VehicleId", count(*),
+          round((sum(extract(epoch FROM least("EndDate", '2031-01-01') - greatest("StartDate", '2030-01-01'))) / 86400)::numeric, 2) AS days,
+          round(sum("TotalAmount" * extract(epoch FROM least("EndDate", '2031-01-01') - greatest("StartDate", '2030-01-01'))
+                    / extract(epoch FROM "EndDate" - "StartDate")), 2) AS total
+   FROM wheelby."Reservations"
+   WHERE "Status" IN ('Confirmed','InProgress','Completed') AND "StartDate" < '2031-01-01' AND "EndDate" > '2030-01-01'
    GROUP BY 1;
    ```
 
