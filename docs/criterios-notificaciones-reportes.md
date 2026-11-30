@@ -133,6 +133,12 @@ Cómo se comprueba: README §12.2 paso 5. Pruebas RF_NOT_02_H1_rechazar_con_moti
 
 - **Cómo se comprueba:** una prueba por fila, `RF_NOT_03_<transicion>_notifica_a_<destinatario>`. Por HTTP, siguiendo el frente 6 del README: tras confirmar, Beto ve `reservation.confirmed` en `GET /notifications`.
 
+**CA-NOT-03.3: motivo largo al cancelar** (hallazgo H5, Asignación 3)
+- **Dado** una reserva `Pending` o `Confirmed` entre Ana (anfitriona) y Beto (inquilino),
+- **cuando** Beto o Ana hacen `POST /reservations/{id}/cancel` con un `reason` de 501 caracteres,
+- **entonces** la respuesta es 400 `reservation.invalid-data`, la reserva no cambia de estado y no se crea ninguna notificación. Con 500 caracteres responde 204 y la otra parte recibe `reservation.cancelled` con el motivo completo. El tope de 500 se valida en el dominio, después de la máquina de estados: una reserva terminal responde 409 aunque el motivo sea largo. Nunca 500.
+- **Cómo se comprueba:** por HTTP, con un `reason` de 501 y de 500 caracteres. Pruebas `RD_07_H5_cancelar_con_motivo_de_mas_de_500_es_rechazado_y_no_cambia`, `RD_07_cancelar_con_motivo_de_500_se_acepta` y `RD_07_motivo_largo_sobre_una_terminal_prioriza_409`.
+
 ### RF-NOT-04: consultar las notificaciones propias, distinguiendo leídas de no leídas
 
 **CA-NOT-04.1: cada usuario ve solo las suyas**

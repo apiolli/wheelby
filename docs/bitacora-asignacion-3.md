@@ -282,9 +282,11 @@ $ docker compose logs api   (después de la solicitud)
 
 Nadie puede resolver esa solicitud: RF-GP-07 impide resolver la propia.
 
-**Por qué pasó.** Caso no previsto por los criterios.
+**Por qué pasó.** Criterio ausente: CA-NOT-01.1 suponía que siempre hay otro Administrador activo y ningún criterio cubría el caso sin destinatarios.
 
 **Por qué no se corrige.** Es un caso de operación (que exista un segundo Administrador), no una regla que el código viole, y no afecta a ningún Estándar. Mejora propuesta: un `LogWarning` en `PublishToAdministratorsAsync` cuando no quedan destinatarios.
+
+**Corrección.** Ninguna: queda declarado sin corregir, como permite la asignación para un hallazgo de gravedad baja (motivo en «Por qué no se corrige»). No hubo instrucción al agente ni commit de código para este hallazgo.
 
 **Qué cambias.** CA-NOT-01.4 en los criterios, como caso conocido. Commit `0cbfa21`.
 
@@ -292,7 +294,13 @@ Nadie puede resolver esa solicitud: RF-GP-07 impide resolver la propia.
 
 ### H5 · Un motivo de cancelación de reserva largo da 500 · Media · hallazgo nuevo
 
-**Qué se pidió.** RD-07: «Se validan todas las entradas […] Rechazo controlado, nunca excepción sin manejar». La tarea de la Asignación 3, en «Revisa si se repite» de H1, daba por cubiertos los motivos de reserva («tope de 500 (`Reservation.CancellationReasonMaxLength`), no se repite»).
+**Qué se pidió.** Al delegar la Práctica 5, el motivo de cancelación pasó a viajar al motor de notificaciones:
+
+- CA-NOT-03.2, fila «`Pending → Cancelled` o `Confirmed → Cancelled` | Anfitrión | Inquilino, **con el motivo** | `reservation.cancelled`».
+- `tarea-agente.md` §2.3, fila «Transiciones de reserva»: «Vehículo, fechas, nuevo estado y **motivo si hay**».
+- RD-07: «Se validan todas las entradas […] Rechazo controlado, nunca excepción sin manejar».
+
+Ningún criterio fijaba el largo máximo de ese motivo ni pedía probarlo con uno largo. La tarea de la Asignación 3, en «Revisa si se repite» de H1, daba por cubiertos los motivos de reserva («tope de 500 (`Reservation.CancellationReasonMaxLength`), no se repite»).
 
 **Qué entregó el agente.** El tope de 500 existe en la columna y en el validador de `/reject`, pero **no** en `/cancel`: `CancelReservationCommandValidator` solo valida el `Id` y `Reservation.TransitionTo` no comprueba el largo. Es anterior a la Práctica 5 (`16e8843`, RF-NEG-02: agrega cancelar reserva), pero desde la Práctica 5 ese motivo también viaja al motor (`reservation.cancelled`).
 
@@ -307,7 +315,7 @@ $ docker compose logs api | grep 22001
        ---> Npgsql.PostgresException (0x80004005): 22001: value too long for type character varying(500)
 ```
 
-**Por qué pasó.** El tope se puso en la columna y en un validador por ruta, no en el dominio, y la segunda ruta que escribe el mismo campo no lo copió. La revisión de H1 lo dio por cubierto sin ejecutarlo.
+**Por qué pasó.** Criterio ausente y revisión insuficiente. El tope se puso en la columna y en un validador por ruta, no en el dominio, y la segunda ruta que escribe el mismo campo no lo copió. La revisión de H1 lo dio por cubierto sin ejecutarlo.
 
 **Corrección.** La hizo el agente, siguiendo la misma regla que el estudiante fijó para H1 («se valida **en el dominio** […] Así se respeta el orden 404 → 403 → 409 → 400 […] **No toques** [la máquina de estados]»). Commit `f11d17e` `RD-07: H5 limita motivo de cancelacion de reserva`: `Reservation.TransitionTo` valida el tope **después** de `ReservationStateMachine.Validate` con `InvalidReservationDataException` (400, `reservation.invalid-data`). Sirve a `/cancel` y a `/reject`. `ReservationStateMachine.cs` no cambió. Pruebas en `Wheelby.Test/Domain/CancellationReasonLengthTests.cs`; documentación en `docs/wheelby/README.md`.
 
@@ -332,7 +340,10 @@ cancel con 500 -> 204
 BD: Cancelled|500 ; aviso al anfitrion: reservation.cancelled
 ```
 
-**Qué cambias.** Lo cubre la trampa de H1 («Todo texto libre que viaja a otro módulo tiene un largo máximo validado en su dominio de origen…»). Sugerencia para los criterios de la próxima práctica: un CA con un motivo de 501 en `/cancel`.
+**Qué cambias.**
+
+- En los criterios, **CA-NOT-03.3** (commit `fee6f98`): un motivo de 501 caracteres en `/cancel` da 400 `reservation.invalid-data` y la reserva no cambia; con 500, 204 y la otra parte recibe el aviso con el motivo completo; una reserva terminal responde 409 aunque el motivo sea largo.
+- En `AGENTS.md` §8, la trampa «Todo texto libre que viaja a otro módulo tiene un largo máximo validado en su dominio de origen, menor o igual que el del destino. El destino recorta, nunca descarta. (H1 y H5 de la Asignación 3.)» (commit `0cbfa21`).
 
 ---
 
@@ -379,6 +390,7 @@ Se separaron en el commit `a26b57c` (`RD-12: separa pruebas de borde de H1 H3 y 
 ## 5. Commits de la rama
 
 ```text
+fee6f98 RD-12: H5 agrega criterio de motivo al cancelar
 a26b57c RD-12: separa pruebas de borde de H1 H3 y H5
 ff4668d RD-12: actualiza conteo de pruebas en agents
 fb3de5f RD-12: H1 a H4 agrega bitacora de asignacion 3
@@ -389,11 +401,11 @@ b73da84 RD-07: H2 evita error 500 al guardar preferencia
 888dcec RF-NOT-02: H1 limita motivo y no pierde avisos
 ```
 
-`feature/asignacion-3` se integró en `main` con el merge commit `d04e71c`, y `feature/asignacion-3-ajustes` (`a26b57c` y el commit de esta versión de la bitácora) con un segundo merge commit, al que apunta la etiqueta `asignacion-3`.
+`feature/asignacion-3` se integró en `main` con el merge commit `d04e71c`, y `feature/asignacion-3-ajustes` (`a26b57c` y su ajuste de la bitácora) con el merge commit `a8b68f0`. `feature/asignacion-3-bitacora` (`fee6f98` y el commit de esta versión de la bitácora) se integró con un tercer merge commit, al que apunta la etiqueta `asignacion-3`.
 
 ## 6. Cambios a los criterios y al contexto
 
-Los hice yo en el commit `0cbfa21` `RD-12: H1 a H4 ajusta criterios y contexto`, después de las correcciones y antes de esta bitácora.
+Los hice yo en el commit `0cbfa21` `RD-12: H1 a H4 ajusta criterios y contexto`, después de las correcciones y antes de esta bitácora. El criterio de H5 lo agregué después, en `fee6f98` `RD-12: H5 agrega criterio de motivo al cancelar`.
 
 **`docs/criterios-notificaciones-reportes.md`**
 
@@ -401,6 +413,7 @@ Los hice yo en el commit `0cbfa21` `RD-12: H1 a H4 ajusta criterios y contexto`,
 |---|---|---|
 | CA-NOT-01.4 (nuevo) | H4 | Sin otro Administrador activo, la solicitud se crea igual y no se notifica a nadie. Queda declarado como caso conocido, sin corregir |
 | CA-NOT-02.4 (nuevo) | H1 | Con un motivo de 500 caracteres llega la notificación con el motivo completo; con 501, 400 y la solicitud sigue `Pending`. El motor recorta título y mensaje, nunca descarta |
+| CA-NOT-03.3 (nuevo, `fee6f98`) | H5 | Un motivo de 501 caracteres en `/cancel` da 400 y la reserva no cambia; con 500 llega el aviso con el motivo completo; una terminal responde 409 |
 | CA-NOT-07.4 (nuevo) | H2 | 10 `PUT /notifications/preferences` simultáneos de un usuario sin preferencia: 204 (o 409 controlado), nunca 500, y una sola fila |
 | CA-REP-02.1 (reescrito) | H3 | Una reserva cuenta si se solapa con `[from, to)`; `days` y `totalAmount` son la parte proporcional al solape, en decimales |
 | CA-REP-05.2 (nuevo) | H3 | La reserva del 30/03 10:00Z al 04/04 10:00Z da en abril `3.42` días y `8541.67`, y en marzo `1.58` y `3958.33` |
