@@ -5,6 +5,7 @@
     <Project Path="src/Core/AccessControl/AccessControl.Contracts/AccessControl.Contracts.csproj" />
     <Project Path="src/Core/AccessControl/AccessControl.Domain/AccessControl.Domain.csproj" />
     <Project Path="src/Core/AccessControl/AccessControl.Infrastructure/AccessControl.Infrastructure.csproj" />
+    <Project Path="src/Core/AccessControl/AccessControl.Test/AccessControl.Test.csproj" />
   </Folder>
   <Folder Name="/Core/Audit/">
     <Project Path="src/Core/Audit/Audit.Contracts/Audit.Contracts.csproj" />

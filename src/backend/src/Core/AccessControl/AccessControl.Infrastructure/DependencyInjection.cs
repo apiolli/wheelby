@@ -1,4 +1,6 @@
 using AccessControl.Application.Abstractions;
+using AccessControl.Application.Common;
+using Audit.Contracts;
 using AccessControl.Application.Features.Register;
 using AccessControl.Infrastructure.Persistence;
 using AccessControl.Infrastructure.Security;
@@ -51,6 +53,10 @@ public static class DependencyInjection
                 npgsql.MigrationsHistoryTable("__EFMigrationsHistory", AccessControlDbContext.Schema)));
 
         services.AddScoped<IUserRepository, UserRepository>();
+
+        // RF-AUD-04 y 05: historial sobre el DbContext de este módulo, con clave propia.
+        services.AddKeyedScoped<IAuditTrail>(UserAudit.TrailKey, (sp, _) =>
+            new DbContextAuditTrail<AccessControlDbContext>(sp.GetRequiredService<AccessControlDbContext>()));
 
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
         services.AddSingleton<IOneTimeTokenGenerator, OneTimeTokenGenerator>();

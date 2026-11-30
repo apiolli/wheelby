@@ -1,4 +1,5 @@
 using AccessControl.Domain.Sessions;
+using Audit.Contracts;
 using AccessControl.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,5 +17,8 @@ internal sealed class AccessControlDbContext(DbContextOptions<AccessControlDbCon
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AccessControlDbContext).Assembly);
+
+        // RF-AUD-04 y 05: escribe en audit."AuditEntries" en el mismo SaveChanges; la tabla es de Audit.
+        modelBuilder.MapAuditEntries(excludeFromMigrations: true);
     }
 }

@@ -1,6 +1,9 @@
 using AccessControl.Application.Abstractions;
+using AccessControl.Application.Common;
 using AccessControl.Domain.Users;
+using Audit.Contracts;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 using Shared.Application.Abstractions;
 
 namespace AccessControl.Application.Features.EnsureAdministrator;
@@ -10,7 +13,8 @@ namespace AccessControl.Application.Features.EnsureAdministrator;
 internal sealed class EnsureAdministratorCommandHandler(
     IUserRepository users,
     IPasswordHasher passwordHasher,
-    IClock clock) : IRequestHandler<EnsureAdministratorCommand, Unit>
+    IClock clock,
+    [FromKeyedServices(UserAudit.TrailKey)] IAuditTrail auditTrail) : IRequestHandler<EnsureAdministratorCommand, Unit>
 {
     public async Task<Unit> Handle(EnsureAdministratorCommand request, CancellationToken cancellationToken)
     {
@@ -32,8 +36,19 @@ internal sealed class EnsureAdministratorCommandHandler(
         if (user.Role == Role.Administrator && user.IsActive && !user.IsDisabled)
             return Unit.Value;
 
+        var previousRole = user.Role;
+        var previousStatus = UserAudit.Status(user);
+        var previousDisabledAt = user.DisabledAt;
+
         // Existe pero perdió el rol o lo desactivaron: se restaura, sin tocar su contraseña.
         user.RestoreAdministratorAccess(utcNow);
+
+        // RF-AUD-04: ningún cambio sin registro, tampoco los automáticos (actor sistema).
+        if (user.Role != previousRole)
+            auditTrail.Record(UserAudit.RoleChanged(user, previousRole, AuditActor.System, utcNow));
+        if (UserAudit.Status(user) != previousStatus)
+            auditTrail.Record(UserAudit.Enabled(user, previousStatus, previousDisabledAt, AuditActor.System, utcNow));
+
         await users.SaveChangesAsync(cancellationToken);
         return Unit.Value;
     }
