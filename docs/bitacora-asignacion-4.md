@@ -9,7 +9,13 @@ Le pasé completo el plan de la Asignación 4 (`tarea-agente.md`), pegado en el 
 - No tocar las máquinas de estados, las migraciones existentes ni las pruebas existentes, salvo para pasar `IAuditTrail` a los handlers.
 - Detenerse y preguntar si algo no está claro, y anotar cada desviación.
 
-Correcciones que le pedí durante la fase A: ninguna. Al terminar, le autoricé a editar esta bitácora.
+Correcciones que le pedí después de que entregó la fase A:
+
+1. Revisar el trabajo contra la rúbrica. De ahí salieron dos correcciones: el README mandaba a `git checkout practica-5` y la prueba del Estándar solo leía la política de las rutas. También se agregó al README un ejemplo de fechas UTC frente a la hora local.
+2. **Corregir el defecto que encontré en el registro `user.password-reset`** (sección 3.1). Le pedí reproducirlo contra PostgreSQL antes de tocar nada, corregirlo sin migración nueva, ajustar las pruebas y el README, reproducirlo otra vez después, y hacer un solo commit con el mensaje `RF-AUD-05: corrige estado del restablecimiento`.
+3. Renombrar la prueba que quedó con un nombre que ya no describía lo que comprueba.
+
+Además, le autoricé a editar esta bitácora.
 
 ## 2. Qué me devolvió
 
@@ -28,7 +34,21 @@ Rama `feature/asignacion-4`, desde `main` en `2bf1e99` (`git log --oneline featu
 | `39c3886` | RF-AUD-07: agrega consulta del historial | Crea `Audit.Application`, el read store y `GET /admin/audit` y `GET /admin/audit/{id}` con filtros combinables, `to` inclusivo y validación por campo. Pruebas de filtros, rango, validación y rutas |
 | `800f22b` | RF-AUD-01: documenta auditoria en el readme | Sección 14 del README, actualización de las secciones Pruebas, 7, 9 y 11, y `docs/auditoria/README.md` |
 
-Al final: **497 pruebas** en verde (antes 401) y 0 warnings en Debug y en Release. Después de revisar la rúbrica se agregaron dos commits: `RF-AUD-01: apunta el readme a asignacion-4` (la sección 2.1 mandaba a `git checkout practica-5`) y `RF-AUD-07: prueba rechazo real al estandar` (la prueba del Estándar solo leía la política de las rutas; ahora además evalúa esa política con un usuario `Standard` y uno `Administrator`). Total: **499 pruebas** (`Audit.Test` 74).
+Al terminar la entrega inicial: **497 pruebas** en verde (antes 401) y 0 warnings en Debug y en Release.
+
+Commits posteriores, por las correcciones de la sección 1:
+
+| Commit | Mensaje | Qué hizo |
+|---|---|---|
+| `09c33f0` | RD-12: completa bitacora de asignacion 4 | Primera versión de esta bitácora |
+| `5c209a9` | RF-AUD-01: apunta el readme a asignacion-4 | La sección 2.1 del README mandaba a `git checkout practica-5`, que no tiene auditoría |
+| `8072941` | RF-AUD-07: prueba rechazo real al estandar | La prueba del Estándar solo leía la política de las rutas; ahora además evalúa esa política real con un usuario `Standard` (rechazado) y uno `Administrator` (admitido) |
+| `ca30d44` | RD-12: documenta error de InMemory en bitacora | Sección 3.2 de esta bitácora |
+| `f385f17` | RF-AUD-07: explica fechas utc en el readme | Ejemplo de un cambio hecho después de las 20:00 hora local que cae en el día siguiente UTC |
+| `fe3c2c4` | RF-AUD-05: corrige estado del restablecimiento | Corrige el defecto de la sección 3.1 |
+| `f0b5167` | RF-AUD-05: renombra prueba del restablecimiento | `..._registra_que_lo_inicio_el_usuario` pasa a `..._registra_que_lo_completo_el_usuario` |
+
+Total actual: **500 pruebas** en verde (`AccessControl.Test` 17, `Audit.Test` 74) y 0 warnings.
 
 **Desviaciones del plan que anotó el agente:**
 
@@ -62,8 +82,153 @@ Pendiente: se hace cuando la fase A esté fusionada en `main`.
 
 ## 3. Error del agente (detectado y corregido)
 
+### 3.1 El registro de `reset-password` afirmaba cosas falsas tras un restablecimiento forzado (lo detecté yo)
+
+- **Qué hizo mal:** el agente armó `UserAudit.PasswordReset` con valores fijos, sin importar cómo empezó el flujo:
+  - `oldValues`: `{ "credential": "set", "resetCodePending": true }`
+  - `newValues`: `{ "credential": "reset", "initiatedBy": "self", "sessionsRevoked": true }`
+
+  Eso es falso cuando un Administrador forzó el restablecimiento. `ForcePasswordResetCommandHandler` deja la contraseña con un hash inservible, así que la credencial **no estaba puesta**, y el flujo lo inició el Administrador, no el usuario. Quien leyera solo el segundo registro concluiría que el usuario cambió su contraseña por su cuenta y con la contraseña vigente. Las pruebas del agente no lo detectaban: comprobaban justamente esos valores fijos, y la prueba del flujo forzado solo miraba acciones y actores, no los valores.
+- **Cómo lo detecté:** revisando la fase A. Hice el flujo forzado completo y leí los dos registros juntos con `GET /admin/audit?entityType=User&entityId=<id de Ana>`. El de `user.password-reset-forced` decía `initiatedBy: "administrator"` y el de `user.password-reset` decía `initiatedBy: "self"` con `credential: "set"` como valor anterior: los dos registros del mismo flujo se contradecían.
+- **Qué le pedí:** reproducirlo **antes** de corregir y pegarme la respuesta; corregir solo `UserAudit.PasswordReset`, sin migración nueva, para que no afirme lo que el handler no sabe (`oldValues` → `{ "resetCodePending": true }`, `newValues` → `{ "credential": "reset", "completedBy": "self", "sessionsRevoked": true }`, sin `initiatedBy`); actualizar la prueba existente clave por clave; agregar `RF_AUD_05_el_flujo_forzado_deja_dos_registros_sin_contradecirse`; actualizar el README; y reproducirlo otra vez **después**.
+- **Evidencia, antes** (contra PostgreSQL, en el commit `f385f17`, sin cambiar ningún archivo):
+
+  ```
+  1. POST /admin/users/e3a35411-cd28-4ebc-924e-72218394aaa4/force-password-reset → 204
+  2. POST /auth/reset-password (código leído de la cola) → 200
+  3. GET /admin/audit?entityType=User&entityId=e3a35411-cd28-4ebc-924e-72218394aaa4 → 200
+  ```
+
+  ```json
+  {
+    "items": [
+      {
+        "id": "0d743a17-8bf7-4414-b8ea-7c8f349a95dd",
+        "occurredAt": "2026-11-30T03:26:40.406532Z",
+        "actorId": "e3a35411-cd28-4ebc-924e-72218394aaa4",
+        "actorEmail": "ana.antes@wheelby.test",
+        "actorRole": "Standard",
+        "action": "user.password-reset",
+        "entityType": "User",
+        "entityId": "e3a35411-cd28-4ebc-924e-72218394aaa4",
+        "oldValues": { "credential": "set", "resetCodePending": true },
+        "newValues": { "credential": "reset", "initiatedBy": "self", "sessionsRevoked": true }
+      },
+      {
+        "id": "014b5c2f-e992-4b63-9fae-d0db281de6a2",
+        "occurredAt": "2026-11-30T03:26:39.862481Z",
+        "actorId": "4447ebcf-a9ac-4dc1-be1e-b895e930d64f",
+        "actorEmail": "admin.a4@wheelby.test",
+        "actorRole": "Administrator",
+        "action": "user.password-reset-forced",
+        "entityType": "User",
+        "entityId": "e3a35411-cd28-4ebc-924e-72218394aaa4",
+        "oldValues": { "credential": "set" },
+        "newValues": { "credential": "blocked-until-reset", "initiatedBy": "administrator", "sessionsRevoked": true }
+      }
+    ],
+    "page": 1, "pageSize": 20, "totalItems": 2, "totalPages": 1, "hasPreviousPage": false, "hasNextPage": false
+  }
+  ```
+
+  El código que lo producía (`UserAudit.cs`, antes de `fe3c2c4`):
+
+  ```csharp
+  public static AuditRecord PasswordReset(User user, DateTime utcNow)
+      => Record(AuditActions.UserPasswordReset, user, Self(user), utcNow,
+          new { credential = "set", resetCodePending = true },
+          new { credential = "reset", initiatedBy = "self", sessionsRevoked = true });
+  ```
+
+- **Cómo se corrigió:** commit `fe3c2c4` (`RF-AUD-05: corrige estado del restablecimiento`), y `f0b5167` para renombrar la prueba:
+
+  ```csharp
+  public static AuditRecord PasswordReset(User user, DateTime utcNow)
+      => Record(AuditActions.UserPasswordReset, user, Self(user), utcNow,
+          new { resetCodePending = true },
+          new { credential = "reset", completedBy = "self", sessionsRevoked = true });
+  ```
+
+  Quién inició el flujo queda solo en el registro que sí lo sabe: `user.password-reset-forced`, con `initiatedBy: "administrator"`. Pruebas:
+  - `RF_AUD_05_restablecer_con_codigo_registra_que_lo_completo_el_usuario`: compara los valores clave por clave y comprueba que `credential` e `initiatedBy` ya no están en `oldValues` ni `initiatedBy` en `newValues`.
+  - `RF_AUD_05_el_flujo_forzado_deja_dos_registros_sin_contradecirse` (nueva): ejecuta el forzado y luego el restablecimiento sobre el mismo usuario y el mismo `DbContext`. Comprueba que hay exactamente dos registros, que el primero es del Administrador con `initiatedBy: "administrator"`, y que el segundo es del propio usuario y no afirma `credential: "set"`.
+
+- **Evidencia, después** (los mismos pasos, contra PostgreSQL, con la API reconstruida):
+
+  ```
+  1. POST /admin/users/fdd70c88-5b9f-46e5-9ffb-5b427e99825c/force-password-reset → 204
+  2. POST /auth/reset-password (código leído de la cola) → 200
+  3. GET /admin/audit?entityType=User&entityId=fdd70c88-5b9f-46e5-9ffb-5b427e99825c → 200
+  ```
+
+  ```json
+  {
+    "items": [
+      {
+        "id": "9881ddd9-6c96-49d1-9491-49860bcb35fe",
+        "occurredAt": "2026-11-30T03:29:20.899456Z",
+        "actorId": "fdd70c88-5b9f-46e5-9ffb-5b427e99825c",
+        "actorEmail": "ana.despues@wheelby.test",
+        "actorRole": "Standard",
+        "action": "user.password-reset",
+        "entityType": "User",
+        "entityId": "fdd70c88-5b9f-46e5-9ffb-5b427e99825c",
+        "oldValues": { "resetCodePending": true },
+        "newValues": { "credential": "reset", "completedBy": "self", "sessionsRevoked": true }
+      },
+      {
+        "id": "92286131-21bd-4307-9b70-12d7f20d9321",
+        "occurredAt": "2026-11-30T03:29:20.213825Z",
+        "actorId": "4447ebcf-a9ac-4dc1-be1e-b895e930d64f",
+        "actorEmail": "admin.a4@wheelby.test",
+        "actorRole": "Administrator",
+        "action": "user.password-reset-forced",
+        "entityType": "User",
+        "entityId": "fdd70c88-5b9f-46e5-9ffb-5b427e99825c",
+        "oldValues": { "credential": "set" },
+        "newValues": { "credential": "blocked-until-reset", "initiatedBy": "administrator", "sessionsRevoked": true }
+      }
+    ],
+    "page": 1, "pageSize": 20, "totalItems": 2, "totalPages": 1, "hasPreviousPage": false, "hasNextPage": false
+  }
+  ```
+
+  Suite completa con `docker build --target test .`:
+
+  ```
+  Passed!  - Failed:     0, Passed:    48, Skipped:     0, Total:    48 - Documents.Test.dll (net10.0)
+  Passed!  - Failed:     0, Passed:    66, Skipped:     0, Total:    66 - Notifications.Test.dll (net10.0)
+  Passed!  - Failed:     0, Passed:   195, Skipped:     0, Total:   195 - Wheelby.Test.dll (net10.0)
+  Passed!  - Failed:     0, Passed:    74, Skipped:     0, Total:    74 - Audit.Test.dll (net10.0)
+  Passed!  - Failed:     0, Passed:    17, Skipped:     0, Total:    17 - AccessControl.Test.dll (net10.0)
+  Passed!  - Failed:     0, Passed:   100, Skipped:     0, Total:   100 - Permissions.Test.dll (net10.0)
+  ```
+
+  `git show --stat fe3c2c4`:
+
+  ```
+  commit fe3c2c4f741598ee00bb221900227f9662b13b7d
+  Author: apiolli
+  Date:   Sun Nov 29 23:29:27 2026 -0400
+
+      RF-AUD-05: corrige estado del restablecimiento
+
+   README.md                                          | 20 ++++----
+   docs/auditoria/README.md                           |  6 +--
+   .../AccessControl.Application/Common/UserAudit.cs  | 11 +++--
+   .../Application/PasswordAuditTests.cs              | 56 ++++++++++++++++++++--
+   4 files changed, 72 insertions(+), 21 deletions(-)
+  ```
+
+- **Desviaciones que reportó el agente al corregirlo:** actualizó también los conteos de la sección «Pruebas» del README (`AccessControl.Test` 17, total 500), la fila RF-AUD-05 de esa tabla y la nota del flujo forzado en la sección 14.8, porque si no el README daba números que el comando ya no daba. Usó en el ejemplo JSON de 14.1 el registro real de la corrida de después. Dejó sin cambios la prueba anterior `RF_AUD_05_flujo_forzado_deja_un_registro_del_administrador_y_otro_del_usuario`, que sigue en verde y queda cubierta por la nueva, más estricta. Señaló que el nombre de la prueba editada ya no describía lo que comprueba; le pedí renombrarla (`f0b5167`).
+- **Lección:** que una prueba pase no significa que el registro diga la verdad. Las pruebas del agente comprobaban los valores que él mismo eligió. Un registro de auditoría solo puede afirmar lo que el código sabe en ese momento, y hay que leer juntos los registros de un mismo flujo.
+
+### 3.2 EF InMemory no podía leer `User` (detectado por las pruebas durante la sesión del agente)
+
+Este segundo caso no lo detecté yo: lo mostró la suite mientras el agente trabajaba, antes de su commit.
+
 - **Qué hizo mal:** al crear `AccessControl.Test`, el agente supuso que EF InMemory podía guardar y leer `User` igual que cualquier otra entidad. Armó el soporte de pruebas con el `UserRepository` real sobre `AccessControlDbContext` InMemory: sembraba los usuarios con `Context.Users.AddRange(...)` y el handler los leía con `db.Users.FirstOrDefaultAsync(...)`. No revisó cómo está mapeado `User`. Sus dos `OneTimeToken` (`ActivationToken` y `PasswordResetToken`) son **propiedades complejas anulables** (`ComplexProperty`), y el proveedor InMemory de EF Core 10 no sabe materializarlas.
-- **Cómo lo detecté:** al correr la suite completa (`dotnet test Wheelby.slnx`) después de escribir las pruebas de RF-AUD-04, antes del commit. `AccessControl.Test` dio 9 de 10 en rojo, y todas fallaban en la misma línea: al **leer** el usuario, no en la auditoría. La única que pasó fue la que no lee usuarios desde la base.
+- **Cómo se detectó:** al correr la suite completa (`dotnet test Wheelby.slnx`) después de escribir las pruebas de RF-AUD-04, antes del commit. `AccessControl.Test` dio 9 de 10 en rojo, y todas fallaban en la misma línea: al **leer** el usuario, no en la auditoría. La única que pasó fue la que no lee usuarios desde la base.
 - **Evidencia:** salida real de la sesión:
 
   ```
