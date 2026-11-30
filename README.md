@@ -546,7 +546,7 @@ Abreviaturas: **N** = `Notifications.Test`, **P** = `Permissions.Test`, **W** = 
 
 ### Pruebas de la Asignación 3 (auditoría)
 
-Cada una lleva el hallazgo en el nombre (`_H1_`, `_H2_`, `_H3_`, `_H5_`). Las que detectan el defecto fallan en el commit anterior a su corrección y pasan con ella; las de borde pasan en los dos (salidas en [docs/bitacora-asignacion-3.md](docs/bitacora-asignacion-3.md)). Se ejecutan solas con `dotnet test --filter "FullyQualifiedName~H1"`. Ninguna prueba previa cambió.
+Las pruebas de regresión llevan el hallazgo en el nombre (`_H1_`, `_H2_`, `_H3_`, `_H5_`): todas fallan en el commit anterior a su corrección y pasan con ella. Las de borde (500 caracteres aceptados, 4000 sin recorte, 409 antes que 400, `EndDate == from`) pasan en las dos versiones por diseño, así que no llevan `H#` en el nombre (salidas en [docs/bitacora-asignacion-3.md](docs/bitacora-asignacion-3.md)). Se ejecutan solas con `dotnet test --filter "FullyQualifiedName~H1"`. Ninguna prueba previa cambió.
 
 | Hallazgo | Proyecto | Pruebas |
 |---|---|---|

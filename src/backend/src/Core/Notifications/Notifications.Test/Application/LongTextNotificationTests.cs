@@ -68,9 +68,9 @@ public sealed class LongTextNotificationTests
     }
 
     [Fact]
-    public async Task RF_NOT_06_H1_mensaje_de_exactamente_el_maximo_no_cambia()
+    public async Task RF_NOT_06_mensaje_de_exactamente_el_maximo_no_cambia()
     {
-        // Hallazgo H1 (Asignación 3): borde, 4000 caracteres caben sin recorte.
+        // Borde de la corrección de H1 (Asignación 3): 4000 caracteres caben sin recorte. No es prueba de regresión: también pasa antes.
         // Arrange
         var db = NotificationsDb.CreaContexto();
         var mensaje = new string('x', 4000);
