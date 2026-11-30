@@ -53,11 +53,30 @@ namespace Audit.Infrastructure.Persistence.Migrations
                 table: "AuditEntries",
                 columns: new[] { "OccurredAt", "Id" },
                 descending: new[] { true, false });
+
+            // RF-AUD-06: la base rechaza UPDATE, DELETE y TRUNCATE aunque alguien escriba código nuevo.
+            migrationBuilder.Sql("""
+                CREATE FUNCTION audit.reject_change() RETURNS trigger LANGUAGE plpgsql AS
+                $$ BEGIN RAISE EXCEPTION 'El historial de auditoría no se modifica ni se elimina.'; END $$;
+                """);
+            migrationBuilder.Sql("""
+                CREATE TRIGGER audit_entries_immutable BEFORE UPDATE OR DELETE ON audit."AuditEntries"
+                  FOR EACH ROW EXECUTE FUNCTION audit.reject_change();
+                """);
+            migrationBuilder.Sql("""
+                CREATE TRIGGER audit_entries_no_truncate BEFORE TRUNCATE ON audit."AuditEntries"
+                  FOR EACH STATEMENT EXECUTE FUNCTION audit.reject_change();
+                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Orden inverso: triggers, función y después la tabla.
+            migrationBuilder.Sql("DROP TRIGGER IF EXISTS audit_entries_no_truncate ON audit.\"AuditEntries\";");
+            migrationBuilder.Sql("DROP TRIGGER IF EXISTS audit_entries_immutable ON audit.\"AuditEntries\";");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS audit.reject_change();");
+
             migrationBuilder.DropTable(
                 name: "AuditEntries",
                 schema: "audit");
