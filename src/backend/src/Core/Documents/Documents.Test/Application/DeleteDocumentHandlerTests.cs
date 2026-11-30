@@ -28,7 +28,7 @@ public class DeleteDocumentHandlerTests
         storage.Files[document.StoredFileName] = [1, 2, 3];
         var unitOfWork = new RecordingUnitOfWork();
         var handler = new DeleteDocumentCommandHandler(
-            repository, unitOfWork, new MutableCurrentUser(userId, role), new FixedClock(Moments.T1));
+            repository, unitOfWork, new MutableCurrentUser(userId, role), new FixedClock(Moments.T1), new RecordingAuditTrail());
         return new Setup(handler, document, repository, storage, unitOfWork);
     }
 

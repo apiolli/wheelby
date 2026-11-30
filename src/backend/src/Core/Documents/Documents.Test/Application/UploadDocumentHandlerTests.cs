@@ -25,7 +25,7 @@ public class UploadDocumentHandlerTests
         var storage = new InMemoryFileStorage();
         var unitOfWork = new RecordingUnitOfWork();
         var handler = new UploadDocumentCommandHandler(
-            repository, storage, unitOfWork, new MutableCurrentUser(User), new FixedClock(Moments.T0));
+            repository, storage, unitOfWork, new MutableCurrentUser(User), new FixedClock(Moments.T0), new RecordingAuditTrail());
 
         // Act
         var id = await handler.Handle(Command("hola"), CancellationToken.None);
@@ -49,7 +49,7 @@ public class UploadDocumentHandlerTests
         var storage = new InMemoryFileStorage();
         var handler = new UploadDocumentCommandHandler(
             new FakeDocumentRepository(), storage, new RecordingUnitOfWork(fail: true),
-            new MutableCurrentUser(User), new FixedClock(Moments.T0));
+            new MutableCurrentUser(User), new FixedClock(Moments.T0), new RecordingAuditTrail());
 
         // Act
         var ex = await Record.ExceptionAsync(() => handler.Handle(Command(), CancellationToken.None));

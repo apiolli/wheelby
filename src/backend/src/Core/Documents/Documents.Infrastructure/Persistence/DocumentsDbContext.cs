@@ -1,3 +1,4 @@
+using Audit.Contracts;
 using Documents.Domain.Documents;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,5 +15,8 @@ internal sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> op
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(DocumentsDbContext).Assembly);
+
+        // RF-AUD-03: escribe en audit."AuditEntries" en el mismo SaveChanges; la tabla es de Audit.
+        modelBuilder.MapAuditEntries(excludeFromMigrations: true);
     }
 }

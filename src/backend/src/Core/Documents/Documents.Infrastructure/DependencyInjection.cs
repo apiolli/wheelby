@@ -1,3 +1,4 @@
+using Audit.Contracts;
 using Documents.Application.Abstractions;
 using Documents.Application.Common;
 using Documents.Application.Features.UploadDocument;
@@ -33,6 +34,10 @@ public static class DependencyInjection
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IDocumentReadStore, DocumentReadStore>();
         services.AddScoped<IDocumentsUnitOfWork, DocumentsUnitOfWork>();
+
+        // RF-AUD-03: historial sobre el DbContext de este módulo, con clave propia.
+        services.AddKeyedScoped<IAuditTrail>(DocumentsAudit.TrailKey, (sp, _) =>
+            new DbContextAuditTrail<DocumentsDbContext>(sp.GetRequiredService<DocumentsDbContext>()));
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddScoped<Documents.Contracts.IDocumentAccess, DocumentAccess>();
 
