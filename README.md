@@ -263,7 +263,7 @@ Se necesitan dos tokens: el **token de Estándar** (`POST /auth/login` con el us
 | `POST /permissions/demo-action` | Sí, con la concesión | — | 200 con permiso, 403 sin permiso |
 | `GET /admin/permissions/requests?page=1&pageSize=20` | `Administrator` | — | 200, solicitudes pendientes de todos |
 | `POST /admin/permissions/requests/{id}/approve` | `Administrator` | — | 204 |
-| `POST /admin/permissions/requests/{id}/reject` | `Administrator` | `{ "reason": "..." }` | 204 |
+| `POST /admin/permissions/requests/{id}/reject` | `Administrator` | `{ "reason": "..." }` (obligatorio, máximo 500 caracteres) | 204 |
 
 **Crear y aprobar una solicitud**
 
@@ -824,6 +824,8 @@ Hacen falta: el **token de Admin A** (`Admin__Email` y `Admin__Password` del `.e
    ```sql
    SELECT "Subject", "Body" FROM notifications."QueuedEmails" WHERE "To" = '<correo de Ana>' ORDER BY "CreatedAt" DESC LIMIT 1;
    ```
+
+5. **Motivo largo** (hallazgo H1 de la Asignación 3): el motivo tiene como máximo **500 caracteres**. Con otra solicitud `Pending` de Ana, un `reason` de 501 caracteres → **400** y la solicitud sigue `Pending`; con 500 → **204** y Ana recibe la notificación con el motivo completo. Ningún texto largo hace perder un aviso: el motor recorta el título a 200 y el mensaje a 4000 caracteres, terminando en `…`.
 
 Comprobación en la base (cómo abrir `psql`: sección 3):
 
