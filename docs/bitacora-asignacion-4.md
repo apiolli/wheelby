@@ -62,10 +62,51 @@ Pendiente: se hace cuando la fase A esté fusionada en `main`.
 
 ## 3. Error del agente (detectado y corregido)
 
-- **Qué hizo mal:** <describe el error concreto>
-- **Cómo lo detecté:** <qué comando, prueba, o revisión lo mostró>
-- **Evidencia:** <pega la salida real: el error, la consulta SQL, el fragmento de código>
-- **Cómo se corrigió:** <qué le pediste y qué commit lo arregló>
+- **Qué hizo mal:** al crear `AccessControl.Test`, el agente supuso que EF InMemory podía guardar y leer `User` igual que cualquier otra entidad. Armó el soporte de pruebas con el `UserRepository` real sobre `AccessControlDbContext` InMemory: sembraba los usuarios con `Context.Users.AddRange(...)` y el handler los leía con `db.Users.FirstOrDefaultAsync(...)`. No revisó cómo está mapeado `User`. Sus dos `OneTimeToken` (`ActivationToken` y `PasswordResetToken`) son **propiedades complejas anulables** (`ComplexProperty`), y el proveedor InMemory de EF Core 10 no sabe materializarlas.
+- **Cómo lo detecté:** al correr la suite completa (`dotnet test Wheelby.slnx`) después de escribir las pruebas de RF-AUD-04, antes del commit. `AccessControl.Test` dio 9 de 10 en rojo, y todas fallaban en la misma línea: al **leer** el usuario, no en la auditoría. La única que pasó fue la que no lee usuarios desde la base.
+- **Evidencia:** salida real de la sesión:
+
+  ```
+  [xUnit.net 00:00:03.25]     AccessControl.Test.Application.UserRoleAndStatusAuditTests.RF_AUD_04_reactivar_registra_estado_anterior_y_nuevo [FAIL]
+  [xUnit.net 00:00:03.28]     AccessControl.Test.Application.UserRoleAndStatusAuditTests.RF_AUD_04_desactivar_a_alguien_ya_desactivado_no_deja_registro [FAIL]
+  ...
+  Failed!  - Failed:     9, Passed:     1, Skipped:     0, Total:    10, Duration: 2 s - AccessControl.Test.dll (net10.0)
+
+    Failed AccessControl.Test.Application.UserRoleAndStatusAuditTests.RF_AUD_04_reactivar_registra_estado_anterior_y_nuevo [615 ms]
+    Error Message:
+     System.Collections.Generic.KeyNotFoundException : The given key 'Property: User.ActivationToken#OneTimeToken.ExpiresAt (DateTime) Required' was not present in the dictionary.
+    Stack Trace:
+       at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+       at Microsoft.EntityFrameworkCore.InMemory.Query.Internal.InMemoryShapedQueryCompilingExpressionVisitor.ShaperExpressionProcessingExpressionVisitor.VisitMethodCall(...)
+  ```
+
+  El soporte de pruebas que falló (primera versión de `TestSupport/AccessControlDb.cs`):
+
+  ```csharp
+  public UserRepository Users => new(Context);          // repositorio real sobre InMemory
+  public async Task SeedAsync(params User[] users)
+  {
+      Context.Users.AddRange(users);
+      await Context.SaveChangesAsync();
+      Context.ChangeTracker.Clear();                     // el handler vuelve a leer el User → falla
+  }
+  ```
+
+  El mapeo que lo explica (`UserConfiguration.cs`, que no se tocó):
+
+  ```csharp
+  builder.ComplexProperty(u => u.ActivationToken, token => { ... });
+  builder.ComplexProperty(u => u.PasswordResetToken, token => { ... });
+  ```
+
+- **Cómo se corrigió:** no se cambió el código de producción, porque contra PostgreSQL `User` se lee bien (lo confirma el recorrido de la sección 6). Se cambió solo el soporte de las pruebas: los usuarios viven en un `InMemoryUserRepository`, que implementa `IUserRepository` sobre una lista, y su `SaveChangesAsync` llama al `SaveChangesAsync` del `AccessControlDbContext` real. Así las sesiones y el `AuditEntry` siguen pasando por ese `DbContext` y por el mismo `SaveChanges` que en producción, que es lo que la prueba tiene que comprobar. Con el cambio, `AccessControl.Test` quedó en 10 de 10, y después en 16 de 16 con las pruebas de RF-AUD-05:
+
+  ```
+  Passed!  - Failed:     0, Passed:    10, Skipped:     0, Total:    10, Duration: 834 ms - AccessControl.Test.dll (net10.0)
+  ```
+
+  La corrección entró en el mismo commit de las pruebas, `bc0b48f` (`RF-AUD-04: audita rol y estado de usuarios`), porque el error se detectó antes de hacerlo. La limitación quedó documentada en `docs/auditoria/README.md` (sección 5) para que nadie vuelva a intentar leer `User` desde InMemory.
+- **Lección:** las pruebas con EF InMemory no reproducen todo lo que hace PostgreSQL, igual que en la trampa de la Práctica 3 (`AGENTS.md` §8), pero aquí en sentido contrario: InMemory falla donde PostgreSQL funciona. Antes de escribir pruebas sobre un `DbContext`, hay que revisar cómo está mapeada la entidad (propiedades complejas, conversiones, `xmin`) y no suponer que el proveedor en memoria la soporta.
 
 ## 4. Decisiones y su defensa
 
