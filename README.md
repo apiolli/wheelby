@@ -8,6 +8,8 @@ Programación III · ITLA · 2026-C-3 · Práctica 5
 
 **Práctica 5:** notificaciones con bandeja interna y correo, cola de correos con reintentos y estado fallido, y reportes con agregación. Pasos en las secciones [12. Notificaciones](#12-notificaciones) y [13. Reportes](#13-reportes); diseño y criterios en [docs/notificaciones/README.md](docs/notificaciones/README.md).
 
+**Asignación 4:** historial de auditoría de los cambios sensibles del Core, inmutable y consultable solo por el Administrador. Pasos en la sección [14. Auditoría](#14-auditoría); diseño y criterios en [docs/auditoria/README.md](docs/auditoria/README.md).
+
 ---
 
 ## Índice
@@ -27,6 +29,7 @@ Programación III · ITLA · 2026-C-3 · Práctica 5
 11. [Estructura del repositorio](#11-estructura-del-repositorio)
 12. [Notificaciones](#12-notificaciones)
 13. [Reportes](#13-reportes)
+14. [Auditoría](#14-auditoría)
 
 ---
 
@@ -484,6 +487,7 @@ GET /vehicles/available?from=2030-01-10T10:00:00Z&to=2030-01-12T10:00:00Z&curren
 - **API externa** (RD-07, RD-08, RD-10): sección 6 de este documento.
 - **Notificaciones y cola de correos** (RF-NOT-01 a 13): sección 12 de este documento; cada criterio `CA-NOT-*` con su prueba en [docs/notificaciones/README.md](docs/notificaciones/README.md).
 - **Reportes** (RF-REP-01 a 05): sección 13 de este documento.
+- **Historial de auditoría** (RF-AUD-01 a 07): sección 14 de este documento; diseño y cada criterio con su prueba en [docs/auditoria/README.md](docs/auditoria/README.md).
 
 Atajos útiles:
 
@@ -519,16 +523,37 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **401 pruebas** en cuatro proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278 y al cerrar la Práctica 5, 387; la Asignación 3 agregó 14 (ver abajo):
+Son **497 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401) y la Asignación 4 agregó 96, con dos proyectos nuevos (ver abajo):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
-| `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 44 | `Failed: 0, Passed: 44` |
+| `AccessControl.Test` | `src/backend/src/Core/AccessControl/AccessControl.Test/` | 16 | `Failed: 0, Passed: 16` |
+| `Audit.Test` | `src/backend/src/Core/Audit/Audit.Test/` | 72 | `Failed: 0, Passed: 72` |
+| `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 48 | `Failed: 0, Passed: 48` |
 | `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 66 | `Failed: 0, Passed: 66` |
-| `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 96 | `Failed: 0, Passed: 96` |
+| `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 100 | `Failed: 0, Passed: 100` |
 | `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 195 | `Failed: 0, Passed: 195` |
 
-Todas usan fechas y reloj fijos, siguen Arrange/Act/Assert, verifican un solo comportamiento, son independientes entre sí (cada una crea sus dobles y, con EF InMemory, una base con nombre único) y llevan el ID del requisito al inicio del nombre (`RF_DOC_0X_...`, `RF_GP_0X_...`, `RF_NEG_0X_...`, `RF_NOT_XX_...`, `RF_REP_0X_...`, `RD_XX_...`).
+Todas usan fechas y reloj fijos, siguen Arrange/Act/Assert, verifican un solo comportamiento, son independientes entre sí (cada una crea sus dobles y, con EF InMemory, una base con nombre único) y llevan el ID del requisito al inicio del nombre (`RF_DOC_0X_...`, `RF_GP_0X_...`, `RF_NEG_0X_...`, `RF_NOT_XX_...`, `RF_REP_0X_...`, `RF_AUD_0X_...`, `RD_XX_...`).
+
+### Pruebas de la Asignación 4 (historial de auditoría)
+
+Abreviaturas: **AC** = `AccessControl.Test`, **AU** = `Audit.Test`, **D** = `Documents.Test`, **P** = `Permissions.Test`. Cada prueba de evento ejecuta el **handler real** con su `DbContext` InMemory y el `IAuditTrail` real, y compara **todos los campos** de la única `AuditEntry` guardada: `action`, `entityType`, `entityId`, `actorId`, `actorEmail`, `actorRole`, `occurredAt` (el del reloj fijo, en UTC) y los valores anterior y nuevo **clave por clave**, escritos a mano. Detalle por criterio en [docs/auditoria/README.md](docs/auditoria/README.md#5-verificación-de-cada-criterio).
+
+| Requisito | Lo que se verifica |
+|---|---|
+| RF-AUD-01 (AU) | `AuditEntry.Create` rechaza cada campo vacío (fecha, actor, correo, rol, acción, entidad, id, valor anterior y nuevo), una fecha no UTC, un valor que no es objeto JSON y una acción de 101 caracteres; acepta el actor `sistema` |
+| RF-AUD-02 (P) | Aprobar y rechazar registran actor, `Pending` → `Applied`/`Rejected` y el motivo; resolver la propia solicitud o rechazar sin motivo no deja registro |
+| RF-AUD-03 (D) | Subir (`absent` → `active`) y eliminar (`active` → `deleted`); si el guardado falla no queda ni registro ni archivo; eliminar uno ajeno no deja registro |
+| RF-AUD-04 (AC) | Cambiar rol, desactivar y reactivar (también a `PendingActivation`); mismo rol, ya desactivado, ya activo o desactivarse a sí mismo no dejan registro; restaurar al Administrador del `.env` registra al actor `sistema` |
+| RF-AUD-05 (AC, AU) | Restablecer con código (actor el propio usuario), forzado (actor el Administrador), el flujo forzado completo deja dos registros, y cambiar la contraseña; ningún campo contiene la contraseña, el código, el hash ni el hash del código; un código o una contraseña actual incorrectos no dejan registro. Las claves prohibidas se rechazan en mayúsculas, minúsculas y anidadas |
+| RF-AUD-06 (AU) | Con **todos** los módulos mapeados, las únicas rutas de `/admin/audit` son los dos `GET`, y ninguna ruta con `audit` usa `POST`, `PUT`, `PATCH` ni `DELETE`. Por reflexión: `IAuditTrail` e `IAuditReadStore` no tienen métodos de edición ni de borrado, y `AuditEntry` no tiene setters, constructores ni métodos públicos que la modifiquen |
+| RF-AUD-07 (AU) | `/admin/audit` exige `RequireAdministrator`; filtros por usuario, entidad e id, acción y combinados con paginación; el rango incluye el último día completo, un solo día funciona y un tick después del último día no entra; los valores salen como objetos JSON; id inexistente da 404 |
+| RD-07 (AU) | `entityType` desconocido, `userId` y `entityId` que no son Guid, fechas mal formadas, `from > to`, `page=0`, `pageSize=0` y `101` y `action` de 101 caracteres dan error en su campo (400) |
+
+**Pruebas previas editadas** (única excepción permitida: pasar `IAuditTrail` al construir el handler, sin cambiar ninguna aserción): `Permissions.Test/Application/ApprovePermissionRequestHandlerTests.cs`, `RejectPermissionRequestHandlerTests.cs` y `PermissionRequestResolvedNotificationTests.cs`; `Documents.Test/Application/UploadDocumentHandlerTests.cs` y `DeleteDocumentHandlerTests.cs`.
+
+**Lo que InMemory no prueba** y se verificó contra PostgreSQL (sección 14): el trigger, la migración de cada módulo y el SQL de los filtros.
 
 ### Notifications.Test y pruebas de la Práctica 5
 
@@ -721,7 +746,10 @@ SELECT * FROM permissions."PermissionGrants";
 SELECT * FROM wheelby."Vehicles";
 SELECT * FROM wheelby."Reservations";
 SELECT * FROM documents."Documents";
+SELECT * FROM audit."AuditEntries" ORDER BY "OccurredAt" DESC;
 ```
+
+`audit."AuditEntries"` solo admite `SELECT` e `INSERT`: un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` (sección 14.6).
 
 Sal con `\q`.
 
@@ -759,6 +787,7 @@ Sal con `\q`.
 │  ├─ control-acceso/README.md       Cómo verificar cada criterio de Control de acceso
 │  ├─ gestion-permisos/README.md     Cómo verificar cada criterio de Gestión de permisos
 │  ├─ notificaciones/README.md       Motor de notificaciones, cola de correos y cada criterio CA-NOT-*
+│  ├─ auditoria/README.md            Historial de auditoría y cada criterio RF-AUD-*
 │  ├─ criterios-notificaciones-reportes.md  Criterios de aceptación de la Práctica 5
 │  ├─ practica-5/tarea-agente.md     Diseño y orden de trabajo de la Práctica 5
 │  └─ bitacora-asignacion-2.md       Bitácora de la sesión con el agente
@@ -771,7 +800,8 @@ Sal con `\q`.
          │  └─ Host.Worker/          Envío de los correos pendientes (continuo o --once) y expiración de reservas
          ├─ Shared/                  SharedKernel y Shared.Application
          ├─ Core/
-         │  ├─ AccessControl/        Control de acceso
+         │  ├─ AccessControl/        Control de acceso (incluye AccessControl.Test)
+         │  ├─ Audit/                Historial de auditoría: tabla, trigger y consulta (incluye Audit.Test)
          │  ├─ Documents/            Manejador de documentos (incluye Documents.Test)
          │  ├─ Notifications/        Bandeja de notificaciones, preferencias y cola de correos (incluye Notifications.Test)
          │  └─ Permissions/          Gestión de permisos (incluye Permissions.Test)
@@ -994,3 +1024,228 @@ Con los datos del frente 6 y de la sección 12.3 (vehículo de 2500 DOP por día
    ```
 
 Si en el frente 6 moviste las fechas de la reserva a hoy, esa reserva cae en el mes actual: usa ese mes como rango para verla.
+
+---
+
+## 14. Auditoría
+
+Historial de los cambios sensibles del Core (Asignación 4, Pieza 6): **quién** hizo **qué**, sobre **qué entidad**, **cuándo** y con qué **valor anterior y nuevo**. Lo consulta **solo el Administrador** y **nadie puede modificarlo ni borrarlo**, ni por la API ni desde la base. Diseño y verificación de cada RF-AUD en [docs/auditoria/README.md](docs/auditoria/README.md).
+
+### 14.1 Qué guarda cada registro
+
+Una fila de `audit."AuditEntries"` por cambio:
+
+| Campo | Qué es |
+|---|---|
+| `id` | Guid del registro |
+| `occurredAt` | Fecha y hora **UTC** del cambio: el mismo instante que se guardó en la entidad |
+| `actorId`, `actorEmail`, `actorRole` | Quién actuó, como **instantánea**: si después cambia su correo o su rol, el registro no cambia. El sistema actúa con `00000000-0000-0000-0000-000000000000`, `sistema` y `System` |
+| `action` | Qué hizo (tabla siguiente) |
+| `entityType`, `entityId` | Sobre qué: `User`, `PermissionRequest` o `Document`, y su id |
+| `oldValues`, `newValues` | El estado relevante **antes y después**, siempre como objetos JSON. Una creación tiene `{ "state": "absent" }` como valor anterior |
+
+**Nunca** se guarda una contraseña, un hash, un código ni un token: los valores describen el estado de la credencial (`"credential": "reset"`), no la credencial.
+
+Solo se registra **un cambio real**: un 400, 403, 404 o 409 no deja registro, y tampoco cambiar a alguien al rol que ya tiene ni reactivar a alguien que ya está activo.
+
+| Evento | `action` | `entityType` | `oldValues` → `newValues` |
+|---|---|---|---|
+| Aprobar solicitud de permiso | `permission.request-approved` | `PermissionRequest` | `{ status: "Pending", permissionCode, requesterId }` → `{ status: "Applied", permissionCode, requesterId, resolvedBy, resolvedAt }` |
+| Rechazar solicitud | `permission.request-rejected` | `PermissionRequest` | `{ status: "Pending", … }` → `{ status: "Rejected", …, resolvedBy, resolvedAt, rejectionReason }` |
+| Subir documento | `document.uploaded` | `Document` | `{ state: "absent" }` → `{ state: "active", ownerId, fileName, contentType, sizeBytes, uploadedAt }` |
+| Eliminar documento | `document.deleted` | `Document` | `{ state: "active", ownerId, fileName, contentType, sizeBytes }` → `{ state: "deleted", …, deletedAt, deletedBy }` |
+| Cambiar rol | `user.role-changed` | `User` | `{ role: "Standard" }` → `{ role: "Administrator" }` |
+| Desactivar | `user.disabled` | `User` | `{ status: "Active", disabledAt: null }` → `{ status: "Disabled", disabledAt }` |
+| Reactivar | `user.enabled` | `User` | `{ status: "Disabled", disabledAt }` → `{ status: "Active" o "PendingActivation", disabledAt: null }` |
+| Restablecer con código (`reset-password`) | `user.password-reset` | `User` | `{ credential: "set", resetCodePending: true }` → `{ credential: "reset", initiatedBy: "self", sessionsRevoked: true }` |
+| Restablecimiento forzado | `user.password-reset-forced` | `User` | `{ credential: "set" }` → `{ credential: "blocked-until-reset", initiatedBy: "administrator", sessionsRevoked: true }` |
+| Cambiar la propia contraseña (`change-password`) | `user.password-changed` | `User` | `{ credential: "set" }` → `{ credential: "changed", initiatedBy: "self", sessionsRevoked: true }` |
+| Restaurar al Administrador del `.env` al arrancar | `user.role-changed` y/o `user.enabled` | `User` | como arriba, con el actor `sistema` |
+
+Ejemplos reales, tomados de `GET /admin/audit` contra PostgreSQL (los ids cambian en cada instalación):
+
+```json
+{
+  "action": "permission.request-approved", "actorEmail": "admin.a4@wheelby.test", "actorRole": "Administrator",
+  "entityType": "PermissionRequest", "entityId": "4bb95234-3c31-4851-95d0-dc2d8beea49e",
+  "occurredAt": "2026-11-30T02:46:35.142916Z",
+  "oldValues": { "status": "Pending", "requesterId": "58614fdc-963d-45ec-a0f4-3939c9b01729", "permissionCode": "core.demo-action" },
+  "newValues": { "status": "Applied", "resolvedAt": "2026-11-30T02:46:35.142916Z", "resolvedBy": "16157c33-4c4e-41d8-bb9e-4186e19baa67",
+                 "requesterId": "58614fdc-963d-45ec-a0f4-3939c9b01729", "permissionCode": "core.demo-action" }
+}
+```
+
+```json
+{
+  "action": "permission.request-rejected", "actorRole": "Administrator", "entityType": "PermissionRequest",
+  "oldValues": { "status": "Pending", "requesterId": "58614fdc-963d-45ec-a0f4-3939c9b01729", "permissionCode": "wheelby.publish-vehicle" },
+  "newValues": { "status": "Rejected", "resolvedAt": "2026-11-30T02:46:35.2249129Z", "resolvedBy": "16157c33-4c4e-41d8-bb9e-4186e19baa67",
+                 "requesterId": "58614fdc-963d-45ec-a0f4-3939c9b01729", "permissionCode": "wheelby.publish-vehicle",
+                 "rejectionReason": "Falta la licencia" }
+}
+```
+
+```json
+{
+  "action": "document.uploaded", "actorEmail": "ana.a4@wheelby.test", "actorRole": "Standard", "entityType": "Document",
+  "oldValues": { "state": "absent" },
+  "newValues": { "state": "active", "ownerId": "58614fdc-963d-45ec-a0f4-3939c9b01729", "fileName": "contrato.pdf",
+                 "sizeBytes": 19, "uploadedAt": "2026-11-30T02:46:35.3660016Z", "contentType": "application/pdf" }
+}
+```
+
+```json
+{
+  "action": "document.deleted", "actorEmail": "ana.a4@wheelby.test", "actorRole": "Standard", "entityType": "Document",
+  "oldValues": { "state": "active", "ownerId": "58614fdc-963d-45ec-a0f4-3939c9b01729", "fileName": "contrato.pdf",
+                 "sizeBytes": 19, "contentType": "application/pdf" },
+  "newValues": { "state": "deleted", "ownerId": "58614fdc-963d-45ec-a0f4-3939c9b01729", "fileName": "contrato.pdf",
+                 "deletedAt": "2026-11-30T02:46:35.4334741Z", "deletedBy": "58614fdc-963d-45ec-a0f4-3939c9b01729",
+                 "sizeBytes": 19, "contentType": "application/pdf" }
+}
+```
+
+```json
+{ "action": "user.role-changed", "actorRole": "Administrator", "entityType": "User",
+  "oldValues": { "role": "Standard" }, "newValues": { "role": "Administrator" } }
+```
+
+```json
+{ "action": "user.disabled", "actorRole": "Administrator", "entityType": "User",
+  "oldValues": { "status": "Active", "disabledAt": null },
+  "newValues": { "status": "Disabled", "disabledAt": "2026-11-30T02:47:11.6522218Z" } }
+```
+
+```json
+{ "action": "user.enabled", "actorRole": "Administrator", "entityType": "User",
+  "oldValues": { "status": "Disabled", "disabledAt": "2026-11-30T02:47:11.652221Z" },
+  "newValues": { "status": "Active", "disabledAt": null } }
+```
+
+```json
+{ "action": "user.password-reset", "actorEmail": "ana.a4@wheelby.test", "actorRole": "Standard", "entityType": "User",
+  "oldValues": { "credential": "set", "resetCodePending": true },
+  "newValues": { "credential": "reset", "initiatedBy": "self", "sessionsRevoked": true } }
+```
+
+```json
+{ "action": "user.password-reset-forced", "actorEmail": "admin.a4@wheelby.test", "actorRole": "Administrator", "entityType": "User",
+  "oldValues": { "credential": "set" },
+  "newValues": { "credential": "blocked-until-reset", "initiatedBy": "administrator", "sessionsRevoked": true } }
+```
+
+```json
+{ "action": "user.password-changed", "actorEmail": "ana.a4@wheelby.test", "actorRole": "Standard", "entityType": "User",
+  "oldValues": { "credential": "set" },
+  "newValues": { "credential": "changed", "initiatedBy": "self", "sessionsRevoked": true } }
+```
+
+```json
+{ "action": "user.role-changed", "actorId": "00000000-0000-0000-0000-000000000000", "actorEmail": "sistema", "actorRole": "System",
+  "entityType": "User", "oldValues": { "role": "Standard" }, "newValues": { "role": "Administrator" } }
+```
+
+### 14.2 Rutas
+
+| Ruta | Sesión | Respuesta correcta |
+|---|---|---|
+| `GET /admin/audit?userId=&entityType=&entityId=&action=&from=&to=&page=1&pageSize=20` | `Administrator` | 200 `{ items, page, pageSize, totalItems, totalPages, hasPreviousPage, hasNextPage }`. Cada item: `id`, `occurredAt`, `actorId`, `actorEmail`, `actorRole`, `action`, `entityType`, `entityId`, `oldValues`, `newValues` (los valores, como **objetos JSON**) |
+| `GET /admin/audit/{id}` | `Administrator` | 200 con un registro; 404 si no existe |
+
+No hay ninguna otra ruta: ni `POST`, ni `PUT`, ni `PATCH`, ni `DELETE` (responden **405**). Ordenado del más nuevo al más viejo. Todos los filtros son **opcionales y se combinan**:
+
+| Filtro | Qué filtra | Formato (si no lo cumple, **400** con el error en ese campo) |
+|---|---|---|
+| `userId` | **Quien actuó** (`actorId`), como `git log --author` | Guid |
+| `entityType` | Tipo de entidad | `User`, `PermissionRequest` o `Document` (sin distinguir mayúsculas) |
+| `entityId` | Una entidad concreta. Lo que **le pasó** a un usuario: `entityType=User&entityId=<id>` | Guid |
+| `action` | Una acción de la tabla 14.1 | Texto, máximo 100 caracteres |
+| `from`, `to` | Rango de días UTC **inclusivo en los dos extremos**: `from=2026-12-01&to=2026-12-03` incluye todo el día 3. `from = to` es un solo día | `yyyy-MM-dd`, con `from <= to` |
+| `page`, `pageSize` | Paginación | `page` ≥ 1; `pageSize` entre 1 y 100 (por defecto 20) |
+
+**Ojo: `to` es inclusivo aquí y exclusivo en `/reports`** (sección 13). En el historial se piensa en días («del 1 al 3»); en los reportes, en períodos que se encadenan (`[ene, feb)`, `[feb, mar)`). Internamente, `to` se convierte en `[from 00:00, to + 1 día 00:00)` UTC.
+
+### 14.3 Cómo provocar cada evento
+
+Hacen falta el **token de Administrador** (`Admin__Email` y `Admin__Password` del `.env`), el **token de Ana** (Estándar activa, frentes 1 y 2) y el **id de Beto** (otro Estándar activo; lo ves en `GET /admin/users`). Después de cada paso, con el **token de Administrador**, consulta el historial de esa entidad:
+
+```
+GET /admin/audit?entityType=<tipo>&entityId=<id>
+```
+
+1. **Aprobar y rechazar** (las mismas peticiones de la sección 12.2). Con el token de Ana, `POST /permissions/requests` con `{ "permissionCode": "core.demo-action" }` → **201** (`<id 1>`), y otra con `{ "permissionCode": "wheelby.publish-vehicle" }` (`<id 2>`). Con el token de Administrador:
+   - `POST /admin/permissions/requests/<id 1>/approve` → **204**. `GET /admin/audit?entityType=PermissionRequest&entityId=<id 1>` → **un** registro `permission.request-approved`, con el Administrador como actor, `status` `Pending` → `Applied` y `resolvedBy` = su id. Repetir la aprobación → **409** y siguen siendo uno.
+   - `POST /admin/permissions/requests/<id 2>/reject` con `{ "reason": "Falta la licencia" }` → **204**. El historial de `<id 2>` muestra `permission.request-rejected` con `rejectionReason` = `Falta la licencia` en `newValues`.
+2. **Subir y eliminar un documento** (sección 5). Con el token de Ana, `POST /documents` con un archivo → **201** (`<doc>`), y `DELETE /documents/<doc>` → **204**. `GET /admin/audit?entityType=Document&entityId=<doc>` → **dos** registros con Ana como actor: `document.deleted` (`active` → `deleted`, con `deletedAt` y `deletedBy`) y `document.uploaded` (`absent` → `active`).
+3. **Cambiar un rol.** `PATCH /admin/users/<id de Beto>/role` con `{ "role": "Administrator" }` → **204**. `GET /admin/audit?entityType=User&entityId=<id de Beto>` → `user.role-changed`, `Standard` → `Administrator`. Repetirlo con el mismo rol → **204** y no aparece un segundo registro.
+4. **Desactivar y reactivar.** `POST /admin/users/<id de Ana>/disable` → **204** y `POST /admin/users/<id de Ana>/enable` → **204**. `GET /admin/audit?entityType=User&entityId=<id de Ana>` → `user.enabled` (`Disabled` → `Active`) y `user.disabled` (`Active` → `Disabled`). Reactivarla otra vez → **204** sin registro nuevo.
+5. **Restablecer como el propio usuario.** Sin token, `POST /auth/forgot-password` con `{ "email": "<correo de Ana>" }` → **200** (este paso **no** se audita: no cambia la credencial). Lee el código de la cola (sección 3) y `POST /auth/reset-password` con `{ "email": "<correo de Ana>", "code": "<código>", "newPassword": "Nueva1234" }` → **200**. El historial de Ana suma `user.password-reset` con **Ana como actor** y `initiatedBy` = `self`.
+6. **Forzarlo como Administrador y completarlo.** `POST /admin/users/<id de Ana>/force-password-reset` → **204**: aparece `user.password-reset-forced` con el **Administrador** como actor e `initiatedBy` = `administrator`. Ana lee el nuevo código de la cola y hace `POST /auth/reset-password` → **200**: aparece **otro** `user.password-reset`, ahora con **Ana** como actor. Así se ve quién inició cada paso.
+7. **Cambiar la contraseña con sesión.** Ana inicia sesión con la contraseña nueva y, con su token, `POST /auth/change-password` con `{ "currentPassword": "<actual>", "newPassword": "Otra1234" }` → **200**. El historial de Ana suma `user.password-changed` con `initiatedBy` = `self`.
+8. **Actor sistema (opcional).** Con el token de Beto (ya Administrador; inicia sesión después del paso 3), `PATCH /admin/users/<id del Administrador del .env>/role` con `{ "role": "Standard" }` → **204**. Reinicia la API con `docker compose restart api`: al arrancar, la API le devuelve el rol y queda `user.role-changed` con `actorEmail` = `sistema` y `actorRole` = `System`.
+
+### 14.4 Consultar con cada filtro
+
+Con el **token de Administrador** y los datos de 14.3 (`<hoy>` es la fecha UTC de hoy, `yyyy-MM-dd`):
+
+| Petición | Qué debe verse |
+|---|---|
+| `GET /admin/audit` | Todo, del más nuevo al más viejo, con `totalItems` y la paginación |
+| `GET /admin/audit?userId=<id de Ana>` | Solo lo que **hizo** Ana: `user.password-changed`, `user.password-reset` (dos), `document.deleted` y `document.uploaded`. **No** sale lo que el Administrador le hizo a ella |
+| `GET /admin/audit?entityType=User&entityId=<id de Ana>` | Lo que **le pasó** a Ana, lo hiciera quien lo hiciera |
+| `GET /admin/audit?entityType=Document` | Solo documentos |
+| `GET /admin/audit?action=user.disabled` | Solo desactivaciones |
+| `GET /admin/audit?from=<hoy>&to=<hoy>` | **Un solo día**: todo lo de hoy, incluido lo de las 23:59 UTC |
+| `GET /admin/audit?from=2026-01-01&to=<hoy>` | **Varios días**: el resultado incluye lo de hoy, porque el último día entra completo |
+| `GET /admin/audit?from=<mañana>&to=<mañana>` | `items` vacío y `totalItems` = 0 |
+| `GET /admin/audit?entityType=User&action=user.enabled&from=2026-01-01&to=<hoy>&page=1&pageSize=2` | Filtros combinados y paginados |
+| `GET /admin/audit/<id de un registro>` | Ese registro; con un id que no existe, **404** |
+
+- Con el **token de Ana** (Estándar), `GET /admin/audit` → **403**. Sin token → **401**.
+- Filtros inválidos → **400** `problem+json` con `code` = `validation` y el error en el campo: `?entityType=Vehicle` (en `entityType`), `?userId=abc` (`userId`), `?from=01-12-2026` (`from`), `?from=2026-12-05&to=2026-12-01` (`from`), `?page=0` (`page`) y `?pageSize=101` (`pageSize`).
+
+### 14.5 Comprobar que no hay contraseñas ni códigos
+
+En `psql` (cómo abrirlo: sección 3):
+
+```sql
+SELECT count(*) FROM audit."AuditEntries"
+WHERE "OldValues"::text ~* '(password|hash|token|"code")' OR "NewValues"::text ~* '(password|hash|token|"code")';
+```
+
+Debe dar **0**. Además, `AuditEntry.Create` rechaza cualquier valor con las claves `password`, `passwordHash`, `newPassword`, `currentPassword`, `code`, `token`, `tokenHash`, `hash` o `secret` (sin distinguir mayúsculas): la operación falla entera antes de guardar.
+
+### 14.6 Inmutabilidad
+
+No hay rutas de edición ni de borrado (`POST`, `PUT`, `PATCH` o `DELETE` sobre `/admin/audit` → **405**). Y la base lo impide aunque alguien escriba código nuevo: un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE`. En `psql`:
+
+```sql
+UPDATE audit."AuditEntries" SET "Action" = 'x';
+DELETE FROM audit."AuditEntries";
+TRUNCATE audit."AuditEntries";
+```
+
+Las tres fallan con:
+
+```
+ERROR:  El historial de auditoría no se modifica ni se elimina.
+CONTEXT:  PL/pgSQL function audit.reject_change() line 1 at RAISE
+```
+
+y `SELECT count(*) FROM audit."AuditEntries";` da el mismo número que antes.
+
+### 14.7 Persistencia
+
+1. `SELECT count(*) FROM audit."AuditEntries";` y anota el número.
+2. `docker compose down` (**sin** `-v`) y `docker compose up`.
+3. La misma consulta da el mismo número, y `GET /admin/audit` muestra los mismos registros.
+
+### 14.8 Decisiones
+
+- **Misma transacción.** Cada módulo agrega el registro en **el mismo `SaveChanges`** que el cambio, en su propio `DbContext`: si falla uno, no se guarda ninguno. No puede quedar un cambio sin su registro ni un registro sin su cambio. Al subir un documento, si el guardado falla se borra el archivo y no queda ni fila ni registro.
+- **`to` inclusivo**, distinto de `/reports` (14.2).
+- **`userId` es quien actuó.** Lo que le pasó a alguien se consulta con `entityType=User&entityId=<id>`.
+- **`forgot-password` no se audita**: pedir el código no cambia la credencial. Sí se audita usarlo (`reset-password`).
+- **El flujo forzado deja dos registros**: `user.password-reset-forced` del Administrador y, cuando el usuario usa el código, `user.password-reset` suyo.
+- **Actor `sistema`**: los cambios automáticos (restaurar al Administrador del `.env`) también dejan registro.
+- **Solo el Core se audita** en esta asignación: Control de acceso, Gestión de permisos y Documentos. Wheelby no.
