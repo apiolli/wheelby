@@ -2,7 +2,7 @@
 
 Marketplace de alquiler de vehículos entre particulares. Backend en C# (.NET 10), monolito modular con Clean Architecture, CQRS y DDD, sobre PostgreSQL.
 
-Programación III · ITLA · 2026-C-3 · Práctica 5
+Programación III · ITLA · 2026-C-3 · Asignación 4
 
 **Todo el proyecto corre en contenedores**: PostgreSQL, la API y el Worker de correos se levantan con un solo comando, `docker compose up --build`, desde la raíz del repositorio. No hace falta instalar .NET ni PostgreSQL. Para comprobar cada criterio de aceptación, ver [Cómo verificar los criterios](#7-cómo-verificar-los-criterios).
 
@@ -55,7 +55,7 @@ Los comandos se muestran para **PowerShell (Windows)** y, donde cambian, para **
 ```bash
 git clone <URL del repositorio>
 cd <carpeta del repositorio>
-git checkout practica-5
+git checkout asignacion-4
 ```
 
 **Todos los comandos de este documento se ejecutan desde la raíz del repositorio**, donde están `docker-compose.yml`, `Dockerfile` y `.env.example`.
