@@ -870,7 +870,7 @@ ORDER BY n."CreatedAt" DESC;
 ### 12.5 Desactivar el correo
 
 1. Con el **token de anfitrión**, `GET /notifications/preferences` → **200** `{ "emailEnabled": true }`.
-2. `PUT /notifications/preferences` con `{ "emailEnabled": false }` → **204**. `GET /notifications/preferences` → `{ "emailEnabled": false }`.
+2. `PUT /notifications/preferences` con `{ "emailEnabled": false }` → **204**. `GET /notifications/preferences` → `{ "emailEnabled": false }`. Varias peticiones simultáneas del mismo usuario responden **204** (o **409** controlado), nunca 500, y queda una sola fila (hallazgo H2 de la Asignación 3).
 3. Cuenta los correos del anfitrión:
 
    ```sql
