@@ -31,7 +31,7 @@ public sealed class PasswordAuditTests
     }
 
     [Fact]
-    public async Task RF_AUD_05_restablecer_con_codigo_registra_que_lo_inicio_el_usuario()
+    public async Task RF_AUD_05_restablecer_con_codigo_registra_que_lo_completo_el_usuario()
     {
         // Arrange
         var db = new AccessControlDb();
