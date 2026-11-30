@@ -1165,6 +1165,23 @@ No hay ninguna otra ruta: ni `POST`, ni `PUT`, ni `PATCH`, ni `DELETE` (responde
 
 **Ojo: `to` es inclusivo aquí y exclusivo en `/reports`** (sección 13). En el historial se piensa en días («del 1 al 3»); en los reportes, en períodos que se encadenan (`[ene, feb)`, `[feb, mar)`). Internamente, `to` se convierte en `[from 00:00, to + 1 día 00:00)` UTC.
 
+**Las fechas de los filtros son días UTC, no de la hora local.** República Dominicana está en UTC−4: desde las **20:00 hora local** ya es el día siguiente en UTC. Ejemplo:
+
+| Cuándo ocurre el cambio | `occurredAt` (UTC) | `from=2026-11-29&to=2026-11-29` | `from=2026-11-30&to=2026-11-30` |
+|---|---|---|---|
+| 29/11/2026, 19:59 hora local | `2026-11-29T23:59:00Z` | **Sí** aparece | No aparece |
+| 29/11/2026, 22:47 hora local | `2026-11-30T02:47:00Z` | No aparece | **Sí** aparece |
+
+El segundo cambio ocurrió el 29 en hora local, pero en UTC es del 30: por eso sale con `to=2026-11-30` y no con `to=2026-11-29`. No es que el último día se excluya; es que el filtro cuenta en UTC, igual que `occurredAt` y que el resto del sistema (RD-11). Para saber la fecha UTC actual, mira el `occurredAt` del registro más reciente de `GET /admin/audit`, o ejecuta:
+
+```powershell
+(Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
+```
+
+```bash
+date -u +%F
+```
+
 ### 14.3 Cómo provocar cada evento
 
 Hacen falta el **token de Administrador** (`Admin__Email` y `Admin__Password` del `.env`), el **token de Ana** (Estándar activa, frentes 1 y 2) y el **id de Beto** (otro Estándar activo; lo ves en `GET /admin/users`). Después de cada paso, con el **token de Administrador**, consulta el historial de esa entidad:
@@ -1186,7 +1203,7 @@ GET /admin/audit?entityType=<tipo>&entityId=<id>
 
 ### 14.4 Consultar con cada filtro
 
-Con el **token de Administrador** y los datos de 14.3 (`<hoy>` es la fecha UTC de hoy, `yyyy-MM-dd`):
+Con el **token de Administrador** y los datos de 14.3 (`<hoy>` es la fecha **UTC** de hoy, `yyyy-MM-dd`; después de las 20:00 en República Dominicana ya es el día siguiente, ver 14.2):
 
 | Petición | Qué debe verse |
 |---|---|
