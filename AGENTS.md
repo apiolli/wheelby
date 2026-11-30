@@ -2,7 +2,10 @@
 
 Documento de traspaso para cualquier agente que trabaje en este repositorio. Léelo completo antes de tocar código. Si algo de aquí contradice al código, manda el código: verifícalo y **avísale al estudiante**. El agente no edita este archivo (sección 2.3).
 
-> **Tarea actual: Asignación 3.** Auditoría y correcciones de la Práctica 5. Fuentes, en este orden: docs/bitacora-asignacion-3.md, el plan de la Asignación 3 y docs/criterios-notificaciones-reportes.md.
+> **Tarea actual: Asignación 4 — Historial de auditoría (Pieza 6 del Core).**
+> Fuente de verdad: `docs/asignacion-4/tarea-agente.md`. Léelo completo antes de escribir código.
+> Fase A (backend) primero; la fase B (frontend, `/admin/auditoria`) solo cuando la fase A esté fusionada.
+> Rama: `feature/asignacion-4`, desde `main`.
 
 Estado al 26 de noviembre de 2026, sobre `main` en `a1bb16a`.
 
@@ -53,6 +56,12 @@ Wheelby es un marketplace de alquiler de vehículos entre particulares, proyecto
 - **Nunca leer, abrir, imprimir, copiar, buscar dentro de, ni modificar `.env` ni `src/frontend/.env`.** Tampoco con `cat`, `grep`, `type`, `Get-Content` ni desde un script. Para saber qué variables existen, lee `.env.example` y la sección 8 del README.
 - **Nunca escribir credenciales** (`Smtp__*` reales, `Jwt__Key`, `Admin__Password`, `POSTGRES_PASSWORD`, `ExchangeRate__ApiKey`) en código, pruebas, documentación, `.env.example`, mensajes de commit, descripciones de PR ni salidas de comandos que se peguen en un documento. En `.env.example` van solo valores de ejemplo (`change_me`, `smtp.example.com`).
 - Si una tarea parece exigir un secreto, detente y pídeselo al estudiante; él lo pone en su `.env`.
+- **Excepción de la Asignación 4:** se permite crear el módulo `src/backend/src/Core/Audit` (con sus proyectos y `Audit.Test`),
+  el proyecto de pruebas `AccessControl.Test`, y **una migración nueva en cada módulo que escribe auditoría**
+  (AccessControl, Permissions, Documents). No se editan migraciones existentes.
+  Las pruebas existentes de `Documents.Test` y `Permissions.Test` se pueden editar **solo** para agregar `IAuditTrail`
+  al construir los handlers; no se cambia ninguna aserción, y cada archivo editado se lista en el PR.
+  En frontend solo se permite la fase B, y solo después de que la fase A esté fusionada.
 
 **Partes que no se tocan**
 
@@ -205,7 +214,7 @@ Ordenados por prioridad sugerida.
 4. **Convención de fechas sin decidir** (`docs/wheelby/pendientes-backend.md`): la reserva es por día o por instante UTC. Con usuarios en UTC−4, una reserva «del 20 al 22» puede empezar el 19 a las 20:00 hora local.
 5. **Prueba de rutas que no comprueba nada:** en `src/backend/src/Domain/Wheelby/Wheelby.Test/Infrastructure/EndpointRouteTests.cs`, la prueba de `/admin/reservations` hace `if (rutasAdmin.Count == 0) return;`. Leer `EndpointDataSource` del contenedor sin arrancar la app devuelve una lista vacía, así que la prueba pasa sin verificar. La forma correcta es la de `Documents.Test/Infrastructure/DocumentEndpointRouteTests.cs`: leer `((IEndpointRouteBuilder)app).DataSources` y exigir el número exacto de endpoints.
 6. **Ejemplo real de la API externa** pendiente en el README, si se quiere completar para una entrega futura.
-7. **Fuera de alcance por ahora:** auditoría de documentos (RF-DOC-06, semana 12), verificación de identidad del anfitrión, promedio de calificación en la ficha y cualquier cambio del frontend que no esté en una tarea asignada. **Los reportes entran en la Práctica 5** (sección 12).
+7. **Fuera de alcance por ahora:** verificación de identidad del anfitrión, promedio de calificación en la ficha y cualquier cambio del frontend que no esté en una tarea asignada. **La auditoría de documentos (RF-DOC-06) entra en la Asignación 4** (historial de auditoría). **Los reportes entran en la Práctica 5** (sección 12).
 8. **README desactualizado en pruebas:** dice 234 pruebas y hoy son 278. Se corrige en la Práctica 5.
 
 ---
@@ -227,6 +236,10 @@ Ordenados por prioridad sugerida.
 - Toda unidad de trabajo traduce 23505 a ConflictException. Un «leer y, si no existe, insertar» por clave tiene un camino de reintento o un upsert. (H2.)
 - Un reporte por período reparte por solape, no por fecha de inicio. (H3.)
 - Cada criterio incluye entradas vacías, fuera de rango y largas, el caso sin destinatarios y la concurrencia. (H1 a H4.)
+- **EF Core: entidad nueva en un `DbContext` = migración nueva, aunque esté vacía.** Si el modelo cambia y no hay migración,
+  EF Core 10 rechaza `Migrate()` por cambios pendientes en el modelo y la API no arranca. Verifica con
+  `dotnet ef migrations has-pending-model-changes` en cada módulo tocado. Al agregar un `.csproj` de producción,
+  agrega su línea `COPY` en el `Dockerfile`.
 
 ---
 
