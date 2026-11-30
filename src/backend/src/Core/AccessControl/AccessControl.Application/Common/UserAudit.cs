@@ -36,12 +36,15 @@ public static class UserAudit
             new { status = previousStatus, disabledAt = previousDisabledAt },
             new { status = Status(user), disabledAt = user.DisabledAt });
 
-    // RF-AUD-05: el flujo con código. Si lo inició un Administrador, ya hay un registro
-    // user.password-reset-forced suyo; este segundo registro es el del usuario al completarlo.
+    // RF-AUD-05: el usuario completa el restablecimiento con su código. Este handler no sabe
+    // quién inició el flujo ni si la contraseña anterior servía (tras un forzado, no servía),
+    // así que no lo afirma: solo que había un código pendiente y que lo completó el usuario.
+    // Quién lo inició queda en su propio registro: forgot-password no se audita, y el forzado
+    // deja user.password-reset-forced con initiatedBy = "administrator".
     public static AuditRecord PasswordReset(User user, DateTime utcNow)
         => Record(AuditActions.UserPasswordReset, user, Self(user), utcNow,
-            new { credential = "set", resetCodePending = true },
-            new { credential = "reset", initiatedBy = "self", sessionsRevoked = true });
+            new { resetCodePending = true },
+            new { credential = "reset", completedBy = "self", sessionsRevoked = true });
 
     public static AuditRecord PasswordResetForced(User user, AuditActor actor, DateTime utcNow)
         => Record(AuditActions.UserPasswordResetForced, user, actor, utcNow,

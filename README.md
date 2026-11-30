@@ -523,11 +523,11 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **499 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401) y la Asignación 4 agregó 98, con dos proyectos nuevos (ver abajo):
+Son **500 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401) y la Asignación 4 agregó 99, con dos proyectos nuevos (ver abajo):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
-| `AccessControl.Test` | `src/backend/src/Core/AccessControl/AccessControl.Test/` | 16 | `Failed: 0, Passed: 16` |
+| `AccessControl.Test` | `src/backend/src/Core/AccessControl/AccessControl.Test/` | 17 | `Failed: 0, Passed: 17` |
 | `Audit.Test` | `src/backend/src/Core/Audit/Audit.Test/` | 74 | `Failed: 0, Passed: 74` |
 | `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 48 | `Failed: 0, Passed: 48` |
 | `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 66 | `Failed: 0, Passed: 66` |
@@ -546,7 +546,7 @@ Abreviaturas: **AC** = `AccessControl.Test`, **AU** = `Audit.Test`, **D** = `Doc
 | RF-AUD-02 (P) | Aprobar y rechazar registran actor, `Pending` → `Applied`/`Rejected` y el motivo; resolver la propia solicitud o rechazar sin motivo no deja registro |
 | RF-AUD-03 (D) | Subir (`absent` → `active`) y eliminar (`active` → `deleted`); si el guardado falla no queda ni registro ni archivo; eliminar uno ajeno no deja registro |
 | RF-AUD-04 (AC) | Cambiar rol, desactivar y reactivar (también a `PendingActivation`); mismo rol, ya desactivado, ya activo o desactivarse a sí mismo no dejan registro; restaurar al Administrador del `.env` registra al actor `sistema` |
-| RF-AUD-05 (AC, AU) | Restablecer con código (actor el propio usuario), forzado (actor el Administrador), el flujo forzado completo deja dos registros, y cambiar la contraseña; ningún campo contiene la contraseña, el código, el hash ni el hash del código; un código o una contraseña actual incorrectos no dejan registro. Las claves prohibidas se rechazan en mayúsculas, minúsculas y anidadas |
+| RF-AUD-05 (AC, AU) | Restablecer con código (actor el propio usuario), forzado (actor el Administrador), el flujo forzado completo deja dos registros que no se contradicen (el del usuario no afirma `credential` ni `initiatedBy`), y cambiar la contraseña; ningún campo contiene la contraseña, el código, el hash ni el hash del código; un código o una contraseña actual incorrectos no dejan registro. Las claves prohibidas se rechazan en mayúsculas, minúsculas y anidadas |
 | RF-AUD-06 (AU) | Con **todos** los módulos mapeados, las únicas rutas de `/admin/audit` son los dos `GET`, y ninguna ruta con `audit` usa `POST`, `PUT`, `PATCH` ni `DELETE`. Por reflexión: `IAuditTrail` e `IAuditReadStore` no tienen métodos de edición ni de borrado, y `AuditEntry` no tiene setters, constructores ni métodos públicos que la modifiquen |
 | RF-AUD-07 (AU) | `/admin/audit` exige `RequireAdministrator`, y esa política real (la que registra `AddAccessControl`) rechaza a un usuario `Standard` y admite a un `Administrator`; filtros por usuario, entidad e id, acción y combinados con paginación; el rango incluye el último día completo, un solo día funciona y un tick después del último día no entra; los valores salen como objetos JSON; id inexistente da 404 |
 | RD-07 (AU) | `entityType` desconocido, `userId` y `entityId` que no son Guid, fechas mal formadas, `from > to`, `page=0`, `pageSize=0` y `101` y `action` de 101 caracteres dan error en su campo (400) |
@@ -1057,7 +1057,7 @@ Solo se registra **un cambio real**: un 400, 403, 404 o 409 no deja registro, y 
 | Cambiar rol | `user.role-changed` | `User` | `{ role: "Standard" }` → `{ role: "Administrator" }` |
 | Desactivar | `user.disabled` | `User` | `{ status: "Active", disabledAt: null }` → `{ status: "Disabled", disabledAt }` |
 | Reactivar | `user.enabled` | `User` | `{ status: "Disabled", disabledAt }` → `{ status: "Active" o "PendingActivation", disabledAt: null }` |
-| Restablecer con código (`reset-password`) | `user.password-reset` | `User` | `{ credential: "set", resetCodePending: true }` → `{ credential: "reset", initiatedBy: "self", sessionsRevoked: true }` |
+| Restablecer con código (`reset-password`) | `user.password-reset` | `User` | `{ resetCodePending: true }` → `{ credential: "reset", completedBy: "self", sessionsRevoked: true }`. No dice quién inició el flujo ni si la contraseña anterior servía, porque este paso no lo sabe: quién lo inició está en su propio registro (abajo) |
 | Restablecimiento forzado | `user.password-reset-forced` | `User` | `{ credential: "set" }` → `{ credential: "blocked-until-reset", initiatedBy: "administrator", sessionsRevoked: true }` |
 | Cambiar la propia contraseña (`change-password`) | `user.password-changed` | `User` | `{ credential: "set" }` → `{ credential: "changed", initiatedBy: "self", sessionsRevoked: true }` |
 | Restaurar al Administrador del `.env` al arrancar | `user.role-changed` y/o `user.enabled` | `User` | como arriba, con el actor `sistema` |
@@ -1123,9 +1123,9 @@ Ejemplos reales, tomados de `GET /admin/audit` contra PostgreSQL (los ids cambia
 ```
 
 ```json
-{ "action": "user.password-reset", "actorEmail": "ana.a4@wheelby.test", "actorRole": "Standard", "entityType": "User",
-  "oldValues": { "credential": "set", "resetCodePending": true },
-  "newValues": { "credential": "reset", "initiatedBy": "self", "sessionsRevoked": true } }
+{ "action": "user.password-reset", "actorEmail": "ana.despues@wheelby.test", "actorRole": "Standard", "entityType": "User",
+  "oldValues": { "resetCodePending": true },
+  "newValues": { "credential": "reset", "completedBy": "self", "sessionsRevoked": true } }
 ```
 
 ```json
@@ -1196,8 +1196,8 @@ GET /admin/audit?entityType=<tipo>&entityId=<id>
 2. **Subir y eliminar un documento** (sección 5). Con el token de Ana, `POST /documents` con un archivo → **201** (`<doc>`), y `DELETE /documents/<doc>` → **204**. `GET /admin/audit?entityType=Document&entityId=<doc>` → **dos** registros con Ana como actor: `document.deleted` (`active` → `deleted`, con `deletedAt` y `deletedBy`) y `document.uploaded` (`absent` → `active`).
 3. **Cambiar un rol.** `PATCH /admin/users/<id de Beto>/role` con `{ "role": "Administrator" }` → **204**. `GET /admin/audit?entityType=User&entityId=<id de Beto>` → `user.role-changed`, `Standard` → `Administrator`. Repetirlo con el mismo rol → **204** y no aparece un segundo registro.
 4. **Desactivar y reactivar.** `POST /admin/users/<id de Ana>/disable` → **204** y `POST /admin/users/<id de Ana>/enable` → **204**. `GET /admin/audit?entityType=User&entityId=<id de Ana>` → `user.enabled` (`Disabled` → `Active`) y `user.disabled` (`Active` → `Disabled`). Reactivarla otra vez → **204** sin registro nuevo.
-5. **Restablecer como el propio usuario.** Sin token, `POST /auth/forgot-password` con `{ "email": "<correo de Ana>" }` → **200** (este paso **no** se audita: no cambia la credencial). Lee el código de la cola (sección 3) y `POST /auth/reset-password` con `{ "email": "<correo de Ana>", "code": "<código>", "newPassword": "Nueva1234" }` → **200**. El historial de Ana suma `user.password-reset` con **Ana como actor** y `initiatedBy` = `self`.
-6. **Forzarlo como Administrador y completarlo.** `POST /admin/users/<id de Ana>/force-password-reset` → **204**: aparece `user.password-reset-forced` con el **Administrador** como actor e `initiatedBy` = `administrator`. Ana lee el nuevo código de la cola y hace `POST /auth/reset-password` → **200**: aparece **otro** `user.password-reset`, ahora con **Ana** como actor. Así se ve quién inició cada paso.
+5. **Restablecer como el propio usuario.** Sin token, `POST /auth/forgot-password` con `{ "email": "<correo de Ana>" }` → **200** (este paso **no** se audita: no cambia la credencial). Lee el código de la cola (sección 3) y `POST /auth/reset-password` con `{ "email": "<correo de Ana>", "code": "<código>", "newPassword": "Nueva1234" }` → **200**. El historial de Ana suma `user.password-reset` con **Ana como actor**, `resetCodePending` = `true` como valor anterior y `completedBy` = `self` en el nuevo. Como `forgot-password` no se audita, no hay un registro de inicio: lo inició y lo completó la propia Ana.
+6. **Forzarlo como Administrador y completarlo.** `POST /admin/users/<id de Ana>/force-password-reset` → **204**: aparece `user.password-reset-forced` con el **Administrador** como actor e `initiatedBy` = `administrator`. Ana lee el nuevo código de la cola y hace `POST /auth/reset-password` → **200**: aparece **otro** `user.password-reset`, con **Ana** como actor, `completedBy` = `self` y sin `initiatedBy`. Los dos registros no se contradicen: el primero dice que lo **inició** el Administrador y el segundo que lo **completó** Ana. Ninguno afirma que la contraseña anterior de Ana seguía puesta.
 7. **Cambiar la contraseña con sesión.** Ana inicia sesión con la contraseña nueva y, con su token, `POST /auth/change-password` con `{ "currentPassword": "<actual>", "newPassword": "Otra1234" }` → **200**. El historial de Ana suma `user.password-changed` con `initiatedBy` = `self`.
 8. **Actor sistema (opcional).** Con el token de Beto (ya Administrador; inicia sesión después del paso 3), `PATCH /admin/users/<id del Administrador del .env>/role` con `{ "role": "Standard" }` → **204**. Reinicia la API con `docker compose restart api`: al arrancar, la API le devuelve el rol y queda `user.role-changed` con `actorEmail` = `sistema` y `actorRole` = `System`.
 
@@ -1263,6 +1263,6 @@ y `SELECT count(*) FROM audit."AuditEntries";` da el mismo número que antes.
 - **`to` inclusivo**, distinto de `/reports` (14.2).
 - **`userId` es quien actuó.** Lo que le pasó a alguien se consulta con `entityType=User&entityId=<id>`.
 - **`forgot-password` no se audita**: pedir el código no cambia la credencial. Sí se audita usarlo (`reset-password`).
-- **El flujo forzado deja dos registros**: `user.password-reset-forced` del Administrador y, cuando el usuario usa el código, `user.password-reset` suyo.
+- **El flujo forzado deja dos registros**: `user.password-reset-forced` del Administrador y, cuando el usuario usa el código, `user.password-reset` suyo, que dice que lo **completó** (`completedBy: "self"`) sin afirmar quién lo inició.
 - **Actor `sistema`**: los cambios automáticos (restaurar al Administrador del `.env`) también dejan registro.
 - **Solo el Core se audita** en esta asignación: Control de acceso, Gestión de permisos y Documentos. Wheelby no.

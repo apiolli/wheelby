@@ -55,18 +55,66 @@ public sealed class PasswordAuditTests
         Assert.Equal("ana@wheelby.dev", entry.ActorEmail);
         Assert.Equal("Standard", entry.ActorRole);
         Assert.Equal(new DateTime(2026, 12, 3, 15, 30, 0, DateTimeKind.Utc), entry.OccurredAt);
+        var anterior = AuditJson.Keys(entry.OldValues);
+        var nuevo = AuditJson.Keys(entry.NewValues);
         Assert.Equal(new Dictionary<string, string>
         {
-            ["credential"] = "set",
             ["resetCodePending"] = "true",
-        }, AuditJson.Keys(entry.OldValues));
+        }, anterior);
         Assert.Equal(new Dictionary<string, string>
         {
             ["credential"] = "reset",
-            ["initiatedBy"] = "self",
+            ["completedBy"] = "self",
             ["sessionsRevoked"] = "true",
-        }, AuditJson.Keys(entry.NewValues));
+        }, nuevo);
+        // El handler no sabe quién inició el flujo ni si la contraseña anterior servía: no lo afirma.
+        Assert.DoesNotContain("credential", anterior.Keys);
+        Assert.DoesNotContain("initiatedBy", anterior.Keys);
+        Assert.DoesNotContain("initiatedBy", nuevo.Keys);
         SinSecretos(entry, "123456", "th:123456", "Nueva-Clave-123", "hash:Nueva-Clave-123", "hash:Clave-Actual-1");
+    }
+
+    [Fact]
+    public async Task RF_AUD_05_el_flujo_forzado_deja_dos_registros_sin_contradecirse()
+    {
+        // Arrange
+        var db = new AccessControlDb();
+        var ana = Users.Activo();
+        await db.SeedAsync(ana);
+        var forzar = new ForcePasswordResetCommandHandler(
+            db.Users, db.Sessions, new FakeOneTimeTokenGenerator("inutilizable-xyz", "654321"), new FakePasswordHasher(),
+            new FakeEmailQueue(), new FixedClock(Users.Ahora), Admin(), db.AuditTrail);
+        var completar = new ResetPasswordCommandHandler(
+            db.Users, db.Sessions, new FakeOneTimeTokenGenerator("sin-uso"), new FakePasswordHasher(),
+            new FixedClock(Users.Ahora.AddMinutes(2)), db.AuditTrail);
+
+        // Act
+        await forzar.Handle(new ForcePasswordResetCommand(ana.Id), CancellationToken.None);
+        await completar.Handle(
+            new ResetPasswordCommand("ana@wheelby.dev", "654321", "Nueva-Clave-123"), CancellationToken.None);
+
+        // Assert
+        var entries = (await db.AuditEntriesAsync()).OrderBy(e => e.OccurredAt).ToList();
+        Assert.Equal(2, entries.Count);
+
+        var delAdministrador = entries[0];
+        Assert.Equal("user.password-reset-forced", delAdministrador.Action);
+        Assert.Equal(Users.AdminId, delAdministrador.ActorId);
+        Assert.Equal("admin@wheelby.dev", delAdministrador.ActorEmail);
+        Assert.Equal("Administrator", delAdministrador.ActorRole);
+        Assert.Equal("administrator", AuditJson.Keys(delAdministrador.NewValues)["initiatedBy"]);
+
+        var delUsuario = entries[1];
+        Assert.Equal("user.password-reset", delUsuario.Action);
+        Assert.Equal(ana.Id, delUsuario.ActorId);
+        Assert.Equal("ana@wheelby.dev", delUsuario.ActorEmail);
+        Assert.Equal("Standard", delUsuario.ActorRole);
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["resetCodePending"] = "true",
+        }, AuditJson.Keys(delUsuario.OldValues));
+        Assert.DoesNotContain("credential", AuditJson.Keys(delUsuario.OldValues).Keys);
+        Assert.DoesNotContain("initiatedBy", AuditJson.Keys(delUsuario.NewValues).Keys);
     }
 
     [Fact]
