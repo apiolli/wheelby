@@ -1,4 +1,6 @@
 using AccessControl.Contracts;
+using Audit.Contracts;
+using Permissions.Application.Common;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -37,6 +39,11 @@ public static class DependencyInjection
         services.AddScoped<IPermissionRequestReadStore, PermissionRequestReadStore>();
         services.AddScoped<IPermissionRequestReportStore, PermissionRequestReportStore>();
         services.AddScoped<IPermissionsUnitOfWork, PermissionsUnitOfWork>();
+
+        // RF-AUD-02: historial sobre el DbContext de este módulo. Con clave, porque cada
+        // módulo registra el suyo y un IAuditTrail sin clave quedaría con el último.
+        services.AddKeyedScoped<IAuditTrail>(PermissionsAudit.TrailKey, (sp, _) =>
+            new DbContextAuditTrail<PermissionsDbContext>(sp.GetRequiredService<PermissionsDbContext>()));
 
         // Catálogo de permisos: cada módulo registra los suyos (inversión de dependencia).
         services.AddSingleton<IPermissionDefinition, DemoPermissionDefinition>();

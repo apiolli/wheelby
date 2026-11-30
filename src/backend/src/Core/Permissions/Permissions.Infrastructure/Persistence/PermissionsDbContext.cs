@@ -1,3 +1,4 @@
+using Audit.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Permissions.Domain.PermissionGrants;
 using Permissions.Domain.PermissionRequests;
@@ -16,5 +17,8 @@ internal sealed class PermissionsDbContext(DbContextOptions<PermissionsDbContext
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PermissionsDbContext).Assembly);
+
+        // RF-AUD-02: escribe en audit."AuditEntries" en el mismo SaveChanges; la tabla es de Audit.
+        modelBuilder.MapAuditEntries(excludeFromMigrations: true);
     }
 }

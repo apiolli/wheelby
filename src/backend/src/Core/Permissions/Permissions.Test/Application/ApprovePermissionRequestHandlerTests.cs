@@ -142,7 +142,7 @@ public sealed class ApprovePermissionRequestHandlerTests
         RecordingUnitOfWork unitOfWork,
         FixedCurrentUser currentUser,
         FixedClock clock)
-        => new(requests, grants, unitOfWork, currentUser, clock);
+        => new(requests, grants, unitOfWork, currentUser, clock, new RecordingAuditTrail());
 
     [Fact]
     public async Task RF_GP_07_Aprobar_la_propia_solicitud_es_rechazado()

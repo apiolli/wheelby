@@ -20,7 +20,7 @@ public sealed class RejectPermissionRequestHandlerTests
         FakePermissionRequestRepository requests,
         RecordingUnitOfWork unitOfWork,
         string rol)
-        => new(requests, unitOfWork, new FixedCurrentUser(AdministradorId, rol), new FixedClock(Despues));
+        => new(requests, unitOfWork, new FixedCurrentUser(AdministradorId, rol), new FixedClock(Despues), new RecordingAuditTrail());
 
     [Fact]
     public async Task RF_GP_04_Rechazar_guarda_un_motivo_recortado()
@@ -76,7 +76,7 @@ public sealed class RejectPermissionRequestHandlerTests
         var requests = new FakePermissionRequestRepository(solicitud);
         var unitOfWork = new RecordingUnitOfWork();
         var handler = new RejectPermissionRequestCommandHandler(
-            requests, unitOfWork, new FixedCurrentUser(SolicitanteId), new FixedClock(Despues));
+            requests, unitOfWork, new FixedCurrentUser(SolicitanteId), new FixedClock(Despues), new RecordingAuditTrail());
 
         // Act
         var exception = await Record.ExceptionAsync(
@@ -102,7 +102,7 @@ public sealed class RejectPermissionRequestHandlerTests
         var requests = new FakePermissionRequestRepository(solicitud);
         var unitOfWork = new RecordingUnitOfWork();
         var handler = new RejectPermissionRequestCommandHandler(
-            requests, unitOfWork, new FixedCurrentUser(SolicitanteId), new FixedClock(MasTarde));
+            requests, unitOfWork, new FixedCurrentUser(SolicitanteId), new FixedClock(MasTarde), new RecordingAuditTrail());
 
         // Act
         var exception = await Record.ExceptionAsync(

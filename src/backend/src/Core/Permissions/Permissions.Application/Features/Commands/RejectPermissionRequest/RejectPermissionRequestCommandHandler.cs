@@ -1,4 +1,7 @@
 using AccessControl.Contracts;
+using Audit.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+using Permissions.Application.Common;
 using MediatR;
 using Permissions.Application.Abstractions;
 using Permissions.Domain.PermissionRequests.Exceptions;
@@ -12,6 +15,7 @@ internal sealed class RejectPermissionRequestCommandHandler(
     IPermissionsUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IClock clock,
+    [FromKeyedServices(PermissionsAudit.TrailKey)] IAuditTrail auditTrail,
     // RF-NOT-02: opcional y al final para que las pruebas previas sigan compilando sin cambios.
     IPermissionRequestNotifier? notifier = null) : IRequestHandler<RejectPermissionRequestCommand, Unit>
 {
@@ -29,8 +33,12 @@ internal sealed class RejectPermissionRequestCommandHandler(
 
         // El motivo obligatorio lo exige el dominio (400) y no el validador,
         // para no saltarse el orden de comprobaciones.
-        permissionRequest.Reject(currentUser.Id, clock.UtcNow, request.Reason);
+        var utcNow = clock.UtcNow;
+        var before = PermissionsAudit.Before(permissionRequest);
+        permissionRequest.Reject(currentUser.Id, utcNow, request.Reason);
 
+        // RF-AUD-02: el registro entra en el mismo SaveChanges; si falla uno, no se guarda ninguno.
+        auditTrail.Record(PermissionsAudit.Rejected(permissionRequest, before, currentUser, utcNow));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         // Solo si se guardó: un 400, 403, 404 o 409 sale antes y no notifica (CA-NOT-02.3).
