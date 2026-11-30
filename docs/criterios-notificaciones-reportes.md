@@ -104,7 +104,7 @@ CA-NOT-02.4: motivo largo (hallazgo H1, Asignación 3)
 Dado un rechazo con un motivo de 500 caracteres,
 cuando Admin A rechaza la solicitud,
 entonces el solicitante recibe la notificación con el motivo completo. Con 501 caracteres la respuesta es 400 y la solicitud sigue Pending. Ningún texto largo hace perder una notificación: el motor recorta el título a 200 y el mensaje a 4000 caracteres, terminando en ….
-Cómo se comprueba: README §12.2 paso 5. Pruebas RF_NOT_02_H1_rechazar_con_motivo_de_mas_de_500_es_rechazado_y_sigue_pending, RF_NOT_02_H1_rechazar_con_motivo_de_500_se_acepta y RF_NOT_06_H1_mensaje_mas_largo_que_el_maximo_no_pierde_la_notificacion.
+Cómo se comprueba: README §12.2 paso 5. Pruebas RF_NOT_02_H1_rechazar_con_motivo_de_mas_de_500_es_rechazado_y_sigue_pending, RF_NOT_02_rechazar_con_motivo_de_500_se_acepta y RF_NOT_06_H1_mensaje_mas_largo_que_el_maximo_no_pierde_la_notificacion.
 
 ### RF-NOT-03: un evento del negocio dispara una notificación
 
@@ -391,7 +391,7 @@ Rutas comunes: las dos exigen sesión (401 sin ella) y aceptan los dos roles. Lo
 - **Dado** una reserva confirmada del 30/03 10:00Z al 04/04 10:00Z de un vehículo de 2500 DOP por día (5 días, 12 500),
 - **cuando** se consulta abril (from=2030-04-01&to=2030-05-01) y marzo (from=2030-03-01&to=2030-04-01),
 - **entonces** abril da days = 3.42 y totalAmount = 8541.67, y marzo days = 1.58 y totalAmount = 3958.33. Entre los dos suman 5 días y 12 500. Una reserva cuyo EndDate es exactamente from no se incluye.
-- **Cómo se comprueba:** README §13.2. Pruebas RF_REP_02_H3_reserva_que_cruza_meses_reparte_dias_y_monto_por_solape, RF_REP_05_H3_reserva_que_empieza_antes_del_rango_se_incluye_por_su_parte y RF_REP_05_H3_reserva_que_termina_justo_en_from_no_se_incluye.
+- **Cómo se comprueba:** README §13.2. Pruebas RF_REP_02_H3_reserva_que_cruza_meses_reparte_dias_y_monto_por_solape, RF_REP_05_H3_reserva_que_empieza_antes_del_rango_se_incluye_por_su_parte y RF_REP_05_reserva_que_termina_justo_en_from_no_se_incluye.
 
 ---
 

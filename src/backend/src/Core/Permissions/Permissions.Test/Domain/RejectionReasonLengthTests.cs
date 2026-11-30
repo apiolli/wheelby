@@ -32,9 +32,9 @@ public sealed class RejectionReasonLengthTests
     }
 
     [Fact]
-    public void RF_NOT_02_H1_rechazar_con_motivo_de_500_se_acepta()
+    public void RF_NOT_02_rechazar_con_motivo_de_500_se_acepta()
     {
-        // Hallazgo H1 (Asignación 3)
+        // Borde de la corrección de H1 (Asignación 3): 500 caracteres siguen aceptándose. No es prueba de regresión: también pasa antes de la corrección.
         // Arrange
         var request = PermissionRequest.Create(RequesterId, "core.demo-action", Now);
         var motivo = new string('x', 500);
@@ -48,9 +48,9 @@ public sealed class RejectionReasonLengthTests
     }
 
     [Fact]
-    public void RF_NOT_02_H1_motivo_largo_sobre_una_resuelta_prioriza_409()
+    public void RF_NOT_02_motivo_largo_sobre_una_resuelta_prioriza_409()
     {
-        // Hallazgo H1 (Asignación 3): el largo se valida después de la máquina de estados.
+        // Borde de la corrección de H1 (Asignación 3): el largo se valida después de la máquina de estados. No es prueba de regresión: también pasa antes.
         // Arrange
         var request = PermissionRequest.Create(RequesterId, "core.demo-action", Now);
         request.Reject(AdministratorId, Now, "No corresponde");

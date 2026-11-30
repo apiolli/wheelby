@@ -33,9 +33,9 @@ public sealed class CancellationReasonLengthTests
     }
 
     [Fact]
-    public void RD_07_H5_cancelar_con_motivo_de_500_se_acepta()
+    public void RD_07_cancelar_con_motivo_de_500_se_acepta()
     {
-        // Hallazgo H5 (Asignación 3): borde.
+        // Borde de la corrección de H5 (Asignación 3): 500 caracteres siguen aceptándose. No es prueba de regresión: también pasa antes.
         // Arrange
         var reserva = Pendiente();
         var motivo = new string('y', 500);
@@ -49,9 +49,9 @@ public sealed class CancellationReasonLengthTests
     }
 
     [Fact]
-    public void RD_07_H5_motivo_largo_sobre_una_terminal_prioriza_409()
+    public void RD_07_motivo_largo_sobre_una_terminal_prioriza_409()
     {
-        // Hallazgo H5 (Asignación 3): el largo se valida después de la máquina de estados.
+        // Borde de la corrección de H5 (Asignación 3): el largo se valida después de la máquina de estados. No es prueba de regresión: también pasa antes.
         // Arrange
         var reserva = Pendiente();
         reserva.TransitionTo(ReservationStatus.Cancelled, ReservationActor.Renter, Ahora);

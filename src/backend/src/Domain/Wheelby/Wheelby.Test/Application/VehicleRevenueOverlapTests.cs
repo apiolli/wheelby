@@ -77,9 +77,9 @@ public class VehicleRevenueOverlapTests
     }
 
     [Fact]
-    public async Task RF_REP_05_H3_reserva_que_termina_justo_en_from_no_se_incluye()
+    public async Task RF_REP_05_reserva_que_termina_justo_en_from_no_se_incluye()
     {
-        // Hallazgo H3 (Asignación 3): borde exclusivo, EndDate == from no se solapa.
+        // Borde de la corrección de H3 (Asignación 3): EndDate == from no se solapa. No es prueba de regresión: también pasa antes.
         // Arrange: 27/02 00:00Z → 01/03 00:00Z.
         var corolla = Corolla();
         var handler = await HandlerAsync(corolla, Confirmada(corolla,
