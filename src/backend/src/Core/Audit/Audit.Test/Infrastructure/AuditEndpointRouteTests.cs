@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using AccessControl.Contracts;
 using AccessControl.Infrastructure;
 using Audit.Infrastructure;
@@ -6,6 +7,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Notifications.Infrastructure;
 using Permissions.Infrastructure;
@@ -70,7 +72,7 @@ public sealed class AuditEndpointRouteTests
     }
 
     [Fact]
-    public void RF_AUD_07_estandar_no_consulta_el_historial()
+    public void RF_AUD_07_rutas_del_historial_exigen_la_politica_de_administrador()
     {
         // Arrange
         var endpoints = TodosLosEndpoints();
@@ -85,5 +87,64 @@ public sealed class AuditEndpointRouteTests
         Assert.All(historial, e => Assert.Contains(
             e.Metadata.OfType<AuthorizeAttribute>(),
             a => a.Policy == AccessControlPolicies.RequireAdministrator));
+    }
+
+    // RD-06: se evalúa la política real que registra AddAccessControl, la misma que usa la API,
+    // con la política que declaran las rutas del historial. Sin levantar la aplicación (RD-12).
+    private static async Task<AuthorizationResult> AutorizarHistorialComo(string rol)
+    {
+        var configuracion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Postgres"] = "Host=localhost;Database=pruebas",
+                ["App:ActivationUrl"] = "http://localhost/auth/activate",
+                ["Jwt:Key"] = "clave-de-prueba-solo-para-autorizacion-0123456789",
+                ["Jwt:Issuer"] = "pruebas",
+                ["Jwt:Audience"] = "pruebas",
+            })
+            .Build();
+        var servicios = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IConfiguration>(configuracion);
+        servicios.AddAccessControl(configuracion);
+        await using var proveedor = servicios.BuildServiceProvider();
+
+        var politica = TodosLosEndpoints()
+            .Where(e => Pattern(e).StartsWith("/admin/audit", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(e => e.Metadata.OfType<AuthorizeAttribute>())
+            .Select(a => a.Policy!)
+            .Distinct()
+            .Single();
+        var usuario = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, "11111111-1111-1111-1111-111111111111"), new Claim(ClaimTypes.Role, rol)],
+            authenticationType: "Bearer"));
+
+        return await proveedor.GetRequiredService<IAuthorizationService>().AuthorizeAsync(usuario, null, politica);
+    }
+
+    [Fact]
+    public async Task RF_AUD_07_estandar_no_consulta_el_historial()
+    {
+        // Arrange
+        const string rol = "Standard";
+
+        // Act
+        var resultado = await AutorizarHistorialComo(rol);
+
+        // Assert
+        Assert.False(resultado.Succeeded);
+    }
+
+    [Fact]
+    public async Task RF_AUD_07_administrador_consulta_el_historial()
+    {
+        // Arrange
+        const string rol = "Administrator";
+
+        // Act
+        var resultado = await AutorizarHistorialComo(rol);
+
+        // Assert
+        Assert.True(resultado.Succeeded);
     }
 }

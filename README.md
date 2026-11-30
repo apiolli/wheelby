@@ -523,12 +523,12 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **497 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401) y la Asignación 4 agregó 96, con dos proyectos nuevos (ver abajo):
+Son **499 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401) y la Asignación 4 agregó 98, con dos proyectos nuevos (ver abajo):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
 | `AccessControl.Test` | `src/backend/src/Core/AccessControl/AccessControl.Test/` | 16 | `Failed: 0, Passed: 16` |
-| `Audit.Test` | `src/backend/src/Core/Audit/Audit.Test/` | 72 | `Failed: 0, Passed: 72` |
+| `Audit.Test` | `src/backend/src/Core/Audit/Audit.Test/` | 74 | `Failed: 0, Passed: 74` |
 | `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 48 | `Failed: 0, Passed: 48` |
 | `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 66 | `Failed: 0, Passed: 66` |
 | `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 100 | `Failed: 0, Passed: 100` |
@@ -548,7 +548,7 @@ Abreviaturas: **AC** = `AccessControl.Test`, **AU** = `Audit.Test`, **D** = `Doc
 | RF-AUD-04 (AC) | Cambiar rol, desactivar y reactivar (también a `PendingActivation`); mismo rol, ya desactivado, ya activo o desactivarse a sí mismo no dejan registro; restaurar al Administrador del `.env` registra al actor `sistema` |
 | RF-AUD-05 (AC, AU) | Restablecer con código (actor el propio usuario), forzado (actor el Administrador), el flujo forzado completo deja dos registros, y cambiar la contraseña; ningún campo contiene la contraseña, el código, el hash ni el hash del código; un código o una contraseña actual incorrectos no dejan registro. Las claves prohibidas se rechazan en mayúsculas, minúsculas y anidadas |
 | RF-AUD-06 (AU) | Con **todos** los módulos mapeados, las únicas rutas de `/admin/audit` son los dos `GET`, y ninguna ruta con `audit` usa `POST`, `PUT`, `PATCH` ni `DELETE`. Por reflexión: `IAuditTrail` e `IAuditReadStore` no tienen métodos de edición ni de borrado, y `AuditEntry` no tiene setters, constructores ni métodos públicos que la modifiquen |
-| RF-AUD-07 (AU) | `/admin/audit` exige `RequireAdministrator`; filtros por usuario, entidad e id, acción y combinados con paginación; el rango incluye el último día completo, un solo día funciona y un tick después del último día no entra; los valores salen como objetos JSON; id inexistente da 404 |
+| RF-AUD-07 (AU) | `/admin/audit` exige `RequireAdministrator`, y esa política real (la que registra `AddAccessControl`) rechaza a un usuario `Standard` y admite a un `Administrator`; filtros por usuario, entidad e id, acción y combinados con paginación; el rango incluye el último día completo, un solo día funciona y un tick después del último día no entra; los valores salen como objetos JSON; id inexistente da 404 |
 | RD-07 (AU) | `entityType` desconocido, `userId` y `entityId` que no son Guid, fechas mal formadas, `from > to`, `page=0`, `pageSize=0` y `101` y `action` de 101 caracteres dan error en su campo (400) |
 
 **Pruebas previas editadas** (única excepción permitida: pasar `IAuditTrail` al construir el handler, sin cambiar ninguna aserción): `Permissions.Test/Application/ApprovePermissionRequestHandlerTests.cs`, `RejectPermissionRequestHandlerTests.cs` y `PermissionRequestResolvedNotificationTests.cs`; `Documents.Test/Application/UploadDocumentHandlerTests.cs` y `DeleteDocumentHandlerTests.cs`.

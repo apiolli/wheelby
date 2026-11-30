@@ -28,7 +28,7 @@ Rama `feature/asignacion-4`, desde `main` en `2bf1e99` (`git log --oneline featu
 | `39c3886` | RF-AUD-07: agrega consulta del historial | Crea `Audit.Application`, el read store y `GET /admin/audit` y `GET /admin/audit/{id}` con filtros combinables, `to` inclusivo y validación por campo. Pruebas de filtros, rango, validación y rutas |
 | `800f22b` | RF-AUD-01: documenta auditoria en el readme | Sección 14 del README, actualización de las secciones Pruebas, 7, 9 y 11, y `docs/auditoria/README.md` |
 
-Al final: **497 pruebas** en verde (antes 401) y 0 warnings en Debug y en Release.
+Al final: **497 pruebas** en verde (antes 401) y 0 warnings en Debug y en Release. Después de revisar la rúbrica se agregaron dos commits: `RF-AUD-01: apunta el readme a asignacion-4` (la sección 2.1 mandaba a `git checkout practica-5`) y `RF-AUD-07: prueba rechazo real al estandar` (la prueba del Estándar solo leía la política de las rutas; ahora además evalúa esa política con un usuario `Standard` y uno `Administrator`). Total: **499 pruebas** (`Audit.Test` 74).
 
 **Desviaciones del plan que anotó el agente:**
 
