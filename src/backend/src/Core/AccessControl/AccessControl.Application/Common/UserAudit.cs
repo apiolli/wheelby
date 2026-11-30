@@ -14,6 +14,9 @@ public static class UserAudit
 
     public static AuditActor Actor(ICurrentUser user) => new(user.Id, user.Email, user.Role);
 
+    // El propio usuario, cuando actúa sin sesión (restablecer con código).
+    public static AuditActor Self(User user) => new(user.Id, user.Email.Value, user.Role.ToString());
+
     public static string Status(User user)
         => user.IsDisabled ? "Disabled" : user.IsActive ? "Active" : "PendingActivation";
 
@@ -32,6 +35,23 @@ public static class UserAudit
         => Record(AuditActions.UserEnabled, user, actor, utcNow,
             new { status = previousStatus, disabledAt = previousDisabledAt },
             new { status = Status(user), disabledAt = user.DisabledAt });
+
+    // RF-AUD-05: el flujo con código. Si lo inició un Administrador, ya hay un registro
+    // user.password-reset-forced suyo; este segundo registro es el del usuario al completarlo.
+    public static AuditRecord PasswordReset(User user, DateTime utcNow)
+        => Record(AuditActions.UserPasswordReset, user, Self(user), utcNow,
+            new { credential = "set", resetCodePending = true },
+            new { credential = "reset", initiatedBy = "self", sessionsRevoked = true });
+
+    public static AuditRecord PasswordResetForced(User user, AuditActor actor, DateTime utcNow)
+        => Record(AuditActions.UserPasswordResetForced, user, actor, utcNow,
+            new { credential = "set" },
+            new { credential = "blocked-until-reset", initiatedBy = "administrator", sessionsRevoked = true });
+
+    public static AuditRecord PasswordChanged(User user, AuditActor actor, DateTime utcNow)
+        => Record(AuditActions.UserPasswordChanged, user, actor, utcNow,
+            new { credential = "set" },
+            new { credential = "changed", initiatedBy = "self", sessionsRevoked = true });
 
     private static AuditRecord Record(
         string action, User user, AuditActor actor, DateTime utcNow, object before, object after)
