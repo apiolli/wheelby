@@ -8,7 +8,7 @@ Programación III · ITLA · 2026-C-3 · Wheelby
 |---|---|
 | Punto auditado | `main` en `2bfb895` (RD-12: prepara el frontend de notificaciones), 26/11/2026 |
 | Fecha de la auditoría | 29/11/2026 |
-| Rama de trabajo | `feature/asignacion-3`, creada desde `2bfb895` |
+| Ramas de trabajo | `feature/asignacion-3`, creada desde `2bfb895`; `feature/asignacion-3-ajustes`, creada desde `d04e71c` para separar las pruebas de borde |
 | Entorno | Windows 11 + Docker Desktop, .NET SDK 10.0.401, Git Bash y PowerShell |
 | Quién ejecutó | El agente (Claude Code), por encargo del estudiante |
 | Pruebas antes de tocar nada | **387** en verde: Documents 44, Notifications 61, Permissions 93, Wheelby 189 (el README decía 386 con Notifications 60: estaba desactualizado en una) |
@@ -27,9 +27,8 @@ Cada reproducción se hizo por HTTP con `curl` desde Git Bash, con SQL de apoyo 
 | H3 | El reporte de ingresos asigna toda la reserva al mes en que empieza | Media | RF-REP-02, RF-REP-05; también el criterio CA-REP-02.1 | Corregido | `c3b7f15` |
 | H4 | Sin otro Administrador activo, la solicitud queda huérfana en silencio | Baja | Caso no previsto (CA-NOT-01.1) | Declarado, sin corregir | — |
 | H5 | Un motivo de cancelación de reserva largo da 500 | Media | RD-07, RD-08 | Corregido | `f11d17e` |
-| H6 | Un parámetro de consulta mal formado da 400 sin cuerpo `problem+json` | Baja | README §4 («cada error trae `traceId` y un `code`»), RD-08 | Declarado, sin corregir (preexistente desde la Práctica 1) | — |
 
-H5 y H6 no estaban en la lista de candidatos: salieron al revisar si H1 se repite (H5) y al ejecutar las entradas vacías de la sección 3 (H6).
+H5 no estaba en la lista de candidatos: salió al revisar si H1 se repite. Una observación de gravedad menor (400 sin cuerpo `problem+json` ante un parámetro de consulta mal formado) quedó en la sección 4, porque cumple lo que se pidió: «400 controlado, nunca 500».
 
 ---
 
@@ -81,25 +80,18 @@ Commit `888dcec` `RF-NOT-02: H1 limita motivo y no pierde avisos`:
 - Pruebas nuevas: `Permissions.Test/Domain/RejectionReasonLengthTests.cs` y `Notifications.Test/Application/LongTextNotificationTests.cs`.
 - Documentación: README §4 (tabla de rutas) y §12.2 paso 5, `docs/notificaciones/README.md` §3 y §6.
 
-Falla → pasa (sección 4 de la tarea):
+Falla → pasa (sección 4 de la tarea). En las cuatro correcciones, las pruebas de regresión se copian **tal como están en la etiqueta** (`a26b57c`) sobre el commit anterior a la corrección. El filtro `~H#` solo selecciona pruebas de regresión: las de borde no llevan `H#` en el nombre (ver «Pruebas de borde» al final de la sección 3).
 
 ```text
-$ git switch --detach 888dcec~1 && git checkout 888dcec -- <pruebas del hallazgo>
+$ git switch --detach 888dcec~1 && git checkout a26b57c -- <pruebas del hallazgo>
 $ dotnet test --filter "FullyQualifiedName~H1"
-Failed RF_NOT_02_H1_rechazar_con_motivo_de_mas_de_500_es_rechazado_y_sigue_pending
-Passed RF_NOT_02_H1_rechazar_con_motivo_de_500_se_acepta
-Passed RF_NOT_02_H1_motivo_largo_sobre_una_resuelta_prioriza_409
-Failed!  - Failed:     1, Passed:     2, Skipped:     0, Total:     3   (Permissions.Test)
-Failed RF_NOT_06_H1_mensaje_mas_largo_que_el_maximo_no_pierde_la_notificacion
+Failed RF_NOT_02_H1_rechazar_con_motivo_de_mas_de_500_es_rechazado_y_sigue_pending      (Permissions.Test: 1 de 1 en rojo)
+Failed RF_NOT_06_H1_mensaje_mas_largo_que_el_maximo_no_pierde_la_notificacion          (Notifications.Test: 2 de 2 en rojo)
 Failed RF_NOT_06_H1_titulo_mas_largo_que_el_maximo_se_recorta_en_bandeja_y_correo
-Passed RF_NOT_06_H1_mensaje_de_exactamente_el_maximo_no_cambia
-Failed!  - Failed:     2, Passed:     1, Skipped:     0, Total:     3   (Notifications.Test)
-$ git switch feature/asignacion-3
-Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3   (Permissions.Test)
-Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3   (Notifications.Test)
+$ git switch main   (etiqueta asignacion-3)
+Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1   (Permissions.Test)
+Passed!  - Failed:     0, Passed:     2, Skipped:     0, Total:     2   (Notifications.Test)
 ```
-
-Las tres que pasan en `C~1` son **pruebas de borde** (500 caracteres se aceptan, 4000 no se recortan, una resuelta prioriza 409): protegen que la corrección no apriete de más. Las que detectan el defecto fallan antes y pasan después.
 
 Después, por HTTP contra PostgreSQL:
 
@@ -158,12 +150,12 @@ Commit `b73da84` `RD-07: H2 evita error 500 al guardar preferencia`: los dos pun
 Falla → pasa:
 
 ```text
-$ git switch --detach b73da84~1 && git checkout b73da84 -- <pruebas del hallazgo>
+$ git switch --detach b73da84~1 && git checkout a26b57c -- <pruebas del hallazgo>
 $ dotnet test --filter "FullyQualifiedName~H2"
 Failed RF_NOT_07_H2_insercion_concurrente_de_la_preferencia_se_resuelve_sin_error
 Failed RF_NOT_07_H2_si_el_reintento_vuelve_a_fallar_responde_409_controlado
 Failed!  - Failed:     2, Passed:     0, Skipped:     0, Total:     2
-$ git switch feature/asignacion-3
+$ git switch main   (etiqueta asignacion-3)
 Passed!  - Failed:     0, Passed:     2, Skipped:     0, Total:     2
 ```
 
@@ -239,17 +231,14 @@ GROUP BY r."VehicleId", v."Brand", v."Model", v."Plate"
 Falla → pasa:
 
 ```text
-$ git switch --detach c3b7f15~1 && git checkout c3b7f15 -- <pruebas del hallazgo>
+$ git switch --detach c3b7f15~1 && git checkout a26b57c -- <pruebas del hallazgo>
 $ dotnet test --filter "FullyQualifiedName~H3"
 Failed RF_REP_02_H3_reserva_que_cruza_meses_reparte_dias_y_monto_por_solape
 Failed RF_REP_05_H3_reserva_que_empieza_antes_del_rango_se_incluye_por_su_parte
-Passed RF_REP_05_H3_reserva_que_termina_justo_en_from_no_se_incluye
-Failed!  - Failed:     2, Passed:     1, Skipped:     0, Total:     3
-$ git switch feature/asignacion-3
-Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3
+(2 de 2 en rojo)
+$ git switch main   (etiqueta asignacion-3)
+Passed!  - Failed:     0, Passed:     2, Skipped:     0, Total:     2
 ```
-
-`…termina_justo_en_from_no_se_incluye` pasa en las dos versiones porque es un **borde** de la regla nueva (`EndDate == from` no se solapa); la vieja también la excluía, por su `StartDate`. Las dos que detectan el defecto fallan antes.
 
 Después, por HTTP contra PostgreSQL:
 
@@ -325,14 +314,12 @@ $ docker compose logs api | grep 22001
 Falla → pasa:
 
 ```text
-$ git switch --detach f11d17e~1 && git checkout f11d17e -- <pruebas del hallazgo>
+$ git switch --detach f11d17e~1 && git checkout a26b57c -- <pruebas del hallazgo>
 $ dotnet test --filter "FullyQualifiedName~H5"
 Failed RD_07_H5_cancelar_con_motivo_de_mas_de_500_es_rechazado_y_no_cambia
-Passed RD_07_H5_cancelar_con_motivo_de_500_se_acepta                 (borde)
-Passed RD_07_H5_motivo_largo_sobre_una_terminal_prioriza_409         (borde del orden)
-Failed!  - Failed:     1, Passed:     2, Skipped:     0, Total:     3
-$ git switch feature/asignacion-3
-Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3
+(1 de 1 en rojo)
+$ git switch main   (etiqueta asignacion-3)
+Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1
 ```
 
 Después, por HTTP:
@@ -349,21 +336,20 @@ BD: Cancelled|500 ; aviso al anfitrion: reservation.cancelled
 
 ---
 
-### H6 · Un parámetro de consulta mal formado da 400 sin cuerpo `problem+json` · Baja · declarado sin corregir
+### Pruebas de borde (no son de regresión)
 
-**Qué se pidió.** README §4: «Los errores se devuelven como `application/problem+json` […] Cada error trae `traceId` y un `code` estable». La sección 3 de la tarea pedía «400 controlado o filtro ignorado, nunca 500» para las entradas vacías.
+Cada corrección trae, además de sus pruebas de regresión, pruebas de **borde** que protegen que la corrección no apriete de más. Por diseño pasan también antes de la corrección, así que **no** llevan `H#` en el nombre y su comentario lo dice:
 
-**Cómo se detectó**
+| Corrección | Prueba de borde | Qué protege |
+|---|---|---|
+| H1 | `RF_NOT_02_rechazar_con_motivo_de_500_se_acepta` | 500 caracteres siguen aceptándose |
+| H1 | `RF_NOT_02_motivo_largo_sobre_una_resuelta_prioriza_409` | El largo se valida después de la máquina: 409 antes que 400 |
+| H1 | `RF_NOT_06_mensaje_de_exactamente_el_maximo_no_cambia` | 4000 caracteres no se recortan |
+| H3 | `RF_REP_05_reserva_que_termina_justo_en_from_no_se_incluye` | `EndDate == from` no se solapa |
+| H5 | `RD_07_cancelar_con_motivo_de_500_se_acepta` | 500 caracteres siguen aceptándose |
+| H5 | `RD_07_motivo_largo_sobre_una_terminal_prioriza_409` | 409 antes que 400 |
 
-```text
-$ GET /notifications?read=        -> HTTP/1.1 400 Bad Request, Content-Length: 0
-$ GET /notifications?read=talvez  -> 400, sin cuerpo
-$ GET /admin/users?page=abc       -> HTTP/1.1 400 Bad Request, Content-Length: 0   (ruta de la Práctica 1)
-```
-
-Cumple «400, nunca 500», pero el cuerpo vacío no trae `code` ni `traceId`: el cliente no puede decidir con `extensions.code`. Lo produce el enlace de parámetros de Minimal APIs (`bool?`, `int?`) antes de llegar al handler, en todas las rutas con parámetros de consulta tipados desde la Práctica 1.
-
-**Por qué no se corrige aquí.** Es transversal a todos los módulos y anterior a la Práctica 5; corregirlo toca `Host.WebAPI` (por ejemplo, `AddProblemDetails` o un manejo de `BadHttpRequestException` en `GlobalExceptionHandler`) y cambia respuestas de las seis rutas evaluadas en prácticas anteriores. Se propone como tarea aparte.
+Se separaron en el commit `a26b57c` (`RD-12: separa pruebas de borde de H1 H3 y H5`), que solo cambia nombres y comentarios.
 
 ---
 
@@ -377,7 +363,7 @@ Cumple «400, nunca 500», pero el cuerpo vacío no trae `code` ni `traceId`: el
 | Doble pasada (RF-NOT-12) | — | **No ejecutado por HTTP**: hace falta un SMTP real o simulado y el agente no tiene las credenciales (están en el `.env` del estudiante). Lo cubre `RF_NOT_12_dos_pasadas_no_duplican_el_envio`. Pendiente: el estudiante lo repite con su SMTP real |
 | Correo desactivado (RF-NOT-07) | Ana `PUT` `false`; Beto solicita una reserva | Notificación `reservation.requested` con `EmailId = null`; correos a Ana: 5 antes y 5 después |
 | Destinatario inválido | Registro con `ana..doble@example.com`, `"a b"@example.com` y `x@[999.1.1.1]`; luego `--once` | El primero se rechaza al registrar (400). Los otros dos se encolan y MimeKit los acepta: fallan por red como el resto (`Sent: 0. Failed: 3.`) y no cortan el lote. No se logró provocar un rechazo de MimeKit |
-| Entradas vacías | `GET /admin/notifications/emails?status=`, `GET /notifications?read=`, `GET /reports/...?from=&to=` | 400 con error por campo en la cola y en los dos reportes; `read=` da 400 sin cuerpo (ver H6). Ningún 500 |
+| Entradas vacías | `GET /admin/notifications/emails?status=`, `GET /notifications?read=`, `GET /reports/...?from=&to=` | 400 con error por campo en la cola y en los dos reportes; `read=` da 400 sin cuerpo (ver la observación de abajo). Ningún 500 |
 | Fuera de rango | `pageSize=0`, `pageSize=101`, `page=0` en la bandeja y en la cola; `from=0001-01-01&to=9999-12-31` en los dos reportes | 400 con el error por campo en cada paginación; los dos reportes con el rango amplio responden 200 |
 | Rango sin datos | Los dos reportes con `from=2040-01-01&to=2040-02-01` | 200, `rows` vacío, totales en 0 |
 | Solicitudes simultáneas | 2 × `POST /permissions/requests` en paralelo (Beto, `core.demo-action`) | Una 201 y una 409; una sola solicitud; una sola notificación para el único Administrador |
@@ -388,10 +374,14 @@ Cumple «400, nunca 500», pero el cuerpo vacío no trae `code` ni `traceId`: el
 | RD-11 | Fechas de notificaciones, correos y reportes | Todas terminan en `Z` (por ejemplo `"createdAt":"2026-11-30T00:38:27.275484Z"`); los reportes documentan UTC |
 | RD-02 | `Endpoints.cs` de `/notifications`, `/admin/notifications` y `/reports` | Cada lambda solo arma el comando o la consulta y llama a `sender.Send` |
 | Seis frentes (después de las correcciones) | Registro, sesión, rechazo a Estándar, recuperación, permisos, negocio | F1 201/403/200; F2 200/204/401; F3 403/401/200; F4 200; F5 403 sin permiso; F6 confirmar 204, iniciar 204, `InProgress → Cancelled` 409 `reservation.invalid-transition` |
+| **Observación** (no es hallazgo): parámetro de consulta mal formado | `GET /notifications?read=`, `GET /notifications?read=talvez` y `GET /admin/users?page=abc` (ruta de la Práctica 1) | 400 con `Content-Length: 0`, sin `code` ni `traceId`. Cumple lo pedido («400 controlado, nunca 500»), pero no trae `problem+json`. Lo produce el enlace de parámetros de Minimal APIs en todas las rutas desde la Práctica 1. Mejora propuesta como tarea aparte: un manejo de `BadHttpRequestException` en `GlobalExceptionHandler` |
 
 ## 5. Commits de la rama
 
 ```text
+a26b57c RD-12: separa pruebas de borde de H1 H3 y H5
+ff4668d RD-12: actualiza conteo de pruebas en agents
+fb3de5f RD-12: H1 a H4 agrega bitacora de asignacion 3
 0cbfa21 RD-12: H1 a H4 ajusta criterios y contexto
 c3b7f15 RF-REP-02: H3 prorratea ingresos por solape
 f11d17e RD-07: H5 limita motivo de cancelacion de reserva
@@ -399,7 +389,7 @@ b73da84 RD-07: H2 evita error 500 al guardar preferencia
 888dcec RF-NOT-02: H1 limita motivo y no pierde avisos
 ```
 
-Después va el commit de esta bitácora.
+`feature/asignacion-3` se integró en `main` con el merge commit `d04e71c`, y `feature/asignacion-3-ajustes` (`a26b57c` y el commit de esta versión de la bitácora) con un segundo merge commit, al que apunta la etiqueta `asignacion-3`.
 
 ## 6. Cambios a los criterios y al contexto
 
