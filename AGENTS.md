@@ -160,7 +160,7 @@ docker build --target test .                  # sin instalar .NET
 cd src/backend && dotnet test                 # con el SDK de .NET 10
 ```
 
-Estado actual: **278 pruebas** en verde (Documents 44, Permissions 71, Wheelby 163) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
+Estado actual: **401 pruebas** en verde (Documents 44, Notifications 66, Permissions 96, Wheelby 195) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
 
 Convenciones de las pruebas:
 
