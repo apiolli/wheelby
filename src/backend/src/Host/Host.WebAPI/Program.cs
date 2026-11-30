@@ -3,6 +3,7 @@ using Host.WebAPI.ErrorHandling;
 using Shared.Application;
 using Scalar.AspNetCore;
 using AccessControl.Infrastructure;
+using Audit.Infrastructure;
 using Notifications.Infrastructure;
 using Permissions.Infrastructure;
 using Wheelby.Infrastructure;
@@ -32,7 +33,8 @@ builder.Services.AddCors(options =>
 });
 
 // DI de cada modulo
-builder.Services.AddAccessControl(builder.Configuration);       
+builder.Services.AddAudit(builder.Configuration);
+builder.Services.AddAccessControl(builder.Configuration);
 builder.Services.AddNotifications(builder.Configuration);
 builder.Services.AddPermissions(builder.Configuration);
 builder.Services.AddWheelby(builder.Configuration);
@@ -47,6 +49,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // Aqui lo que hago es aplicar las migraciones de cada modulo al iniciar
+// Audit primero: los demás módulos escriben en audit."AuditEntries" y no crean la tabla.
+await app.Services.ApplyAuditMigrationsAsync();
 await app.Services.ApplyNotificationsMigrationsAsync();
 await app.Services.ApplyAccessControlMigrationsAsync();
 await app.Services.ApplyPermissionsMigrationsAsync();

@@ -6,6 +6,11 @@
     <Project Path="src/Core/AccessControl/AccessControl.Domain/AccessControl.Domain.csproj" />
     <Project Path="src/Core/AccessControl/AccessControl.Infrastructure/AccessControl.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Core/Audit/">
+    <Project Path="src/Core/Audit/Audit.Contracts/Audit.Contracts.csproj" />
+    <Project Path="src/Core/Audit/Audit.Infrastructure/Audit.Infrastructure.csproj" />
+    <Project Path="src/Core/Audit/Audit.Test/Audit.Test.csproj" />
+  </Folder>
   <Folder Name="/Core/Documents/">
     <Project Path="src/Core/Documents/Documents.Application/Documents.Application.csproj" />
     <Project Path="src/Core/Documents/Documents.Contracts/Documents.Contracts.csproj" />
