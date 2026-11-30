@@ -74,6 +74,7 @@ app.MapPermissionsEndpoints();
 app.MapNotificationsEndpoints();
 app.MapWheelbyEndpoints();
 app.MapDocumentsEndpoints();
+app.MapAuditEndpoints();
 
 
 app.Run();

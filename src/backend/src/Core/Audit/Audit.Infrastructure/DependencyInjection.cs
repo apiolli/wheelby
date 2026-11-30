@@ -1,4 +1,7 @@
+using Audit.Application.Abstractions;
+using Audit.Application.Features.ListAuditEntries;
 using Audit.Infrastructure.Persistence;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,9 +17,16 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException(
                 "Falta la cadena de conexión ConnectionStrings__Postgres.");
 
+        var applicationAssembly = typeof(ListAuditEntriesQuery).Assembly;
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
+        services.AddValidatorsFromAssembly(applicationAssembly, includeInternalTypes: true);
+
         services.AddDbContext<AuditDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable("__EFMigrationsHistory", AuditDbContext.Schema)));
+
+        // Solo lectura. La escritura la hace cada módulo con su IAuditTrail, en su propio SaveChanges.
+        services.AddScoped<IAuditReadStore, AuditReadStore>();
 
         return services;
     }

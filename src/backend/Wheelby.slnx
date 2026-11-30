@@ -8,6 +8,7 @@
     <Project Path="src/Core/AccessControl/AccessControl.Test/AccessControl.Test.csproj" />
   </Folder>
   <Folder Name="/Core/Audit/">
+    <Project Path="src/Core/Audit/Audit.Application/Audit.Application.csproj" />
     <Project Path="src/Core/Audit/Audit.Contracts/Audit.Contracts.csproj" />
     <Project Path="src/Core/Audit/Audit.Infrastructure/Audit.Infrastructure.csproj" />
     <Project Path="src/Core/Audit/Audit.Test/Audit.Test.csproj" />
