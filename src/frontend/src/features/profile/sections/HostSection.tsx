@@ -18,6 +18,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useHostStatus } from "@/features/host/useHostStatus";
+import MyRequestsReport from "@/features/reports/components/MyRequestsReport";
 import { features } from "@/lib/features";
 import { formatDate } from "@/lib/format";
 import { ENTER } from "@/lib/motion";
@@ -143,6 +144,10 @@ export default function HostSection() {
           )}
         </HostCard>
       )}
+
+      <div className="mt-10">
+        <MyRequestsReport />
+      </div>
 
       <section aria-labelledby="my-docs" className="mt-10">
         <DocumentsManager

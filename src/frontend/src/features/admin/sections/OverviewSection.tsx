@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   CalendarClock,
   MailWarning,
+  MailX,
   UserCheck,
   UserX,
   type LucideIcon,
@@ -11,7 +12,11 @@ import {
 import { Link } from "react-router";
 import { cn } from "cn";
 
-import { listAllReservations, listPendingRequests } from "@/api/admin.api";
+import {
+  listAllReservations,
+  listPendingRequests,
+  listQueuedEmails,
+} from "@/api/admin.api";
 import { firstName } from "@/lib/format";
 import { STAGGER_ITEM, STAGGER_LIST } from "@/lib/motion";
 import { queryKeys } from "@/lib/query-keys";
@@ -39,6 +44,12 @@ export default function OverviewSection() {
   const pendingReservations = useQuery({
     queryKey: queryKeys.adminReservations(ReservationStatus.Pending, 1),
     queryFn: () => listAllReservations(ReservationStatus.Pending, 1, 20),
+  });
+
+  // RF-NOT-11: solo el total (pageSize=1 → totalItems).
+  const failedEmails = useQuery({
+    queryKey: queryKeys.adminEmailsCount("Failed"),
+    queryFn: () => listQueuedEmails("Failed", 1, 1),
   });
 
   const count = (s: string) => users.data?.filter((u) => u.status === s).length;
@@ -85,6 +96,13 @@ export default function OverviewSection() {
       tone: "destructive",
       to: "/admin/usuarios?estado=desactivada",
     },
+    {
+      label: "Correos fallidos",
+      value: failedEmails.data?.totalItems,
+      icon: MailX,
+      tone: "destructive",
+      to: "/admin/correos?estado=fallido",
+    },
   ];
 
   return (
@@ -99,7 +117,7 @@ export default function OverviewSection() {
       />
       <m.ul
         {...STAGGER_LIST}
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         {metrics.map(({ label, value, icon: Icon, tone, to }) => (
           <m.li key={label} {...STAGGER_ITEM}>

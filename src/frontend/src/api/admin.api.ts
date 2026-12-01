@@ -1,6 +1,8 @@
 import type {
+  EmailStatus,
   PagedResult,
   PermissionRequest,
+  QueuedEmail,
   Reservation,
   ReservationStatus,
   Role,
@@ -51,4 +53,21 @@ export const listAllReservations = (
     .get<PagedResult<Reservation>>("/admin/reservations", {
       params: { status, page, pageSize },
     })
+    .then((r) => r.data);
+
+// RF-NOT-11: cola de correos, sin el cuerpo. status undefined = todos.
+export const listQueuedEmails = (
+  status: EmailStatus | undefined,
+  page: number,
+  pageSize: number,
+) =>
+  wheelbyApi
+    .get<PagedResult<QueuedEmail>>("/admin/notifications/emails", {
+      params: { status, page, pageSize },
+    })
+    .then((r) => r.data);
+
+export const getQueuedEmail = (id: string) =>
+  wheelbyApi
+    .get<QueuedEmail>(`/admin/notifications/emails/${id}`)
     .then((r) => r.data);

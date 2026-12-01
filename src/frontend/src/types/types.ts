@@ -47,10 +47,7 @@ export interface UserSummary {
 }
 
 export type PermissionRequestStatus =
-  | "Pending"
-  | "Approved"
-  | "Applied"
-  | "Rejected";
+  "Pending" | "Approved" | "Applied" | "Rejected";
 
 // GET /permissions/requests/mine y /admin/permissions/requests
 export interface PermissionRequest {
@@ -87,11 +84,7 @@ export interface Vehicle {
 }
 
 export type VehicleType =
-  | "Car"
-  | "Motorcycle"
-  | "Bicycle"
-  | "Scooter"
-  | "Other";
+  "Car" | "Motorcycle" | "Bicycle" | "Scooter" | "Other";
 
 // La API serializa el estado de la reserva como texto (JsonStringEnumConverter).
 export const ReservationStatus = {
@@ -185,4 +178,117 @@ export interface Review {
 export interface VehiclePhoto {
   documentId: string;
   addedAt: string;
+}
+
+// ---------- Notificaciones (RF-NOT-04 a 07) ----------
+
+// Tipos que emite el backend. Un tipo nuevo que el cliente no conozca se muestra con un ícono
+// genérico y sin enlace (ver lib/notifications.ts), por eso el campo admite cualquier texto.
+export type NotificationType =
+  | "permission.request-created"
+  | "permission.request-approved"
+  | "permission.request-rejected"
+  | "reservation.requested"
+  | "reservation.confirmed"
+  | "reservation.rejected"
+  | "reservation.cancelled"
+  | "reservation.expired"
+  | "reservation.started"
+  | "reservation.completed";
+
+// GET /notifications (cada elemento)
+export interface Notification {
+  id: string;
+  recipientId: string;
+  type: NotificationType | (string & {});
+  title: string;
+  message: string;
+  referenceId: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+  // Se encoló también un correo (la preferencia del usuario estaba encendida).
+  emailSent: boolean;
+}
+
+// GET /notifications. unreadCount es el total de no leídas del usuario, sin importar el filtro.
+// totalPages lo calcula el cliente (listNotifications) a partir de totalItems y pageSize.
+export interface NotificationPage {
+  items: Notification[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  unreadCount: number;
+}
+
+// GET /notifications/preferences
+export interface NotificationPreferences {
+  emailEnabled: boolean;
+}
+
+// ---------- Cola de correos (RF-NOT-11) ----------
+
+export type EmailStatus = "Pending" | "Sent" | "Failed";
+
+// GET /admin/notifications/emails. No trae el cuerpo, a propósito: los correos de cuenta llevan
+// enlaces y códigos de un solo uso.
+export interface QueuedEmail {
+  id: string;
+  to: string;
+  subject: string;
+  status: EmailStatus;
+  attempts: number;
+  createdAt: string;
+  lastAttemptAt: string | null;
+  sentAt: string | null;
+  failedAt: string | null;
+  lastError: string | null;
+}
+
+// ---------- Reportes (RF-REP-01 a 05) ----------
+
+// "all": el Administrador ve todo · "own": el Estándar ve solo lo suyo. Lo decide la API.
+export type ReportScope = "all" | "own";
+
+// GET /reports/permission-requests. period es "yyyy-MM" (UTC); solo vienen grupos con datos.
+export interface PermissionRequestsReportRow {
+  period: string;
+  status: PermissionRequestStatus | (string & {});
+  count: number;
+}
+
+export interface PermissionRequestsReport {
+  from: string;
+  to: string;
+  scope: ReportScope;
+  total: number;
+  rows: PermissionRequestsReportRow[];
+}
+
+// GET /reports/vehicle-revenue. Montos en DOP, los congelados al reservar.
+export interface VehicleRevenueReportRow {
+  vehicleId: string;
+  brand: string;
+  model: string;
+  plate: string;
+  reservations: number;
+  days: number;
+  totalAmount: number;
+  averageAmount: number;
+}
+
+export interface VehicleRevenueReportTotals {
+  reservations: number;
+  days: number;
+  totalAmount: number;
+}
+
+export interface VehicleRevenueReport {
+  from: string;
+  to: string;
+  scope: ReportScope;
+  currency: string;
+  totals: VehicleRevenueReportTotals;
+  rows: VehicleRevenueReportRow[];
 }

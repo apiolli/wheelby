@@ -45,6 +45,11 @@ export function formatRangeWords(start: string, end: string) {
   return `del ${first} al ${b.getDate()} ${month(b)}${year(b)}`;
 }
 
+// "26 nov 2026, 1:59 p. m.": fecha y hora completas (hora local), para registros y auditoría.
+const TIME = new Intl.DateTimeFormat("es-DO", { timeStyle: "short" });
+export const formatDateTime = (iso: string) =>
+  `${formatDate(iso)}, ${TIME.format(new Date(iso))}`;
+
 // "20 nov" (o "20 nov 2027" si no es el año actual).
 export function formatDayShort(iso: string) {
   const d = parse(iso);

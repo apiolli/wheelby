@@ -11,14 +11,17 @@ import { RegisterPage } from "@/features/auth/register/RegisterPage";
 import AuthLayout from "@/features/auth/shared/layout/AuthLayout";
 import { NotFoundPage } from "@/features/errors/ErrorPages";
 import RouteError from "@/features/errors/RouteError";
+import NotificationsSync from "@/features/notifications/components/NotificationsSync";
 import {
   AdminPage,
   AppLayout,
   CatalogPage,
   HostReservationsPage,
+  HostRevenuePage,
   HostRoute,
   LegalPage,
   MyVehiclesPage,
+  NotificationsPage,
   ProfilePage,
   VehicleFormPage,
   ReservationPage,
@@ -35,6 +38,8 @@ export const router = createBrowserRouter([
       <MotionRoot>
         <ScrollToTop />
         <OfflineBanner />
+        {/* Sondeo de notificaciones (solo con sesión): título de la pestaña y refrescos. */}
+        <NotificationsSync />
         <Outlet />
       </MotionRoot>
     ),
@@ -88,12 +93,15 @@ export const router = createBrowserRouter([
                       { path: "vehiculos/nuevo", element: <VehicleFormPage /> },
                       { path: "vehiculos/:id", element: <VehicleFormPage /> },
                       { path: "reservas", element: <HostReservationsPage /> },
+                      { path: "ingresos", element: <HostRevenuePage /> },
                     ],
                   },
                 ],
               },
               // Lo ven las dos partes de la reserva y el Administrador.
               { path: "reservas/:id", element: <ReservationPage /> },
+              // Bandeja de notificaciones: la ven los dos roles.
+              { path: "notificaciones", element: <NotificationsPage /> },
               // Cualquier otra ruta: 404 dentro del layout, con el header visible.
               { path: "*", element: <NotFoundPage /> },
               { path: "perfil/*", element: <ProfilePage /> },

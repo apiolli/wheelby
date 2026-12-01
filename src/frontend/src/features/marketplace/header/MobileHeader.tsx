@@ -14,6 +14,7 @@ import { formatRangeWords } from "@/lib/format";
 import { HEADER_SPRING } from "@/lib/motion";
 import { addDays, CURRENCIES, today, type Currency } from "@/lib/schemas";
 import { readSearch } from "../search/params";
+import NotificationBell from "@/features/notifications/components/NotificationBell";
 import Logo from "./Logo";
 import { CURRENCY_LABEL } from "./search";
 
@@ -36,8 +37,9 @@ export default function MobileHeader() {
         transition={reduce ? { duration: 0 } : HEADER_SPRING}
         className="fixed inset-x-0 top-0 z-40 border-b border-border-soft bg-background pt-[env(safe-area-inset-top)]"
       >
-        <div className="flex h-16 items-center gap-3 px-gutter">
+        <div className="flex h-16 items-center gap-2 px-gutter">
           <Logo variant="symbol" />
+          <NotificationBell align="start" />
           <button
             type="button"
             onClick={() => setOpen(true)}

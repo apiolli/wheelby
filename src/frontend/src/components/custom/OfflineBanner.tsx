@@ -1,23 +1,12 @@
-import { useSyncExternalStore } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { WifiOff } from "lucide-react";
 
-const subscribe = (notify: () => void) => {
-  window.addEventListener("online", notify);
-  window.addEventListener("offline", notify);
-  return () => {
-    window.removeEventListener("online", notify);
-    window.removeEventListener("offline", notify);
-  };
-};
+import { useOnline } from "@/hooks/useOnline";
 
 // Franja superior "Sin conexión" mientras el navegador no tiene red. Encima del header.
+// El sondeo de notificaciones usa el mismo dato para pausarse mientras se ve.
 export default function OfflineBanner() {
-  const online = useSyncExternalStore(
-    subscribe,
-    () => navigator.onLine,
-    () => true,
-  );
+  const online = useOnline();
   return (
     <AnimatePresence>
       {!online && (

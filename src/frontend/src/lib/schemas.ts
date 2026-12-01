@@ -226,3 +226,38 @@ export const photoSchema = documentSchema.refine(
   (f) => PHOTO_TYPES.includes(f.type),
   "Solo se admiten fotos JPG, PNG o WebP.",
 );
+
+// ---------- Bandeja de notificaciones ----------
+
+export const NOTIFICATION_FILTERS = ["todas", "no-leidas", "leidas"] as const;
+export type NotificationFilter = (typeof NOTIFICATION_FILTERS)[number];
+
+// ?filtro=todas|no-leidas|leidas&pagina=N. Un valor inválido se trata como "todas" y 1.
+export function parseNotificationParams(params: URLSearchParams) {
+  const filter = z
+    .enum(NOTIFICATION_FILTERS)
+    .catch("todas")
+    .parse(params.get("filtro"));
+  return { filter, page: pageParam(params) };
+}
+
+// ---------- Rango de los reportes (yyyy-MM-dd, en UTC) ----------
+
+// Un día de calendario real (rechaza 2026-02-31): se comprueba con Date.UTC, sin hora local.
+const utcDaySchema = daySchema.refine((day) => {
+  const [y, m, d] = day.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return (
+    date.getUTCFullYear() === y &&
+    date.getUTCMonth() === m - 1 &&
+    date.getUTCDate() === d
+  );
+});
+
+// ?desde=&hasta= de los reportes. En la interfaz "hasta" es inclusivo, así que desde <= hasta.
+export const reportRangeSchema = z
+  .object({ from: utcDaySchema, to: utcDaySchema })
+  .refine((r) => r.from <= r.to, {
+    path: ["to"],
+    message: "La fecha final debe ser igual o posterior a la inicial.",
+  });

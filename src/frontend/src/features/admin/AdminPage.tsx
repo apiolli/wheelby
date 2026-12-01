@@ -15,12 +15,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import Logo from "@/features/marketplace/header/Logo";
+import NotificationBell from "@/features/notifications/components/NotificationBell";
+import { useNotificationsPreview } from "@/features/notifications/hooks/useNotificationsPreview";
 import DocumentsSection from "@/features/profile/sections/DocumentsSection";
 import { initial } from "@/lib/format";
 import { ENTER } from "@/lib/motion";
 import { useSession } from "@/stores/session.store";
 import { ADMIN_NAV } from "./nav";
+import EmailsSection from "./sections/EmailsSection";
 import OverviewSection from "./sections/OverviewSection";
+import ReportsSection from "./sections/ReportsSection";
 import ReservationsSection from "./sections/ReservationsSection";
 import UsersSection from "./sections/UsersSection";
 import VerificationsSection from "./sections/VerificationsSection";
@@ -48,6 +52,7 @@ export default function AdminPage() {
         </Button>
         <Logo variant="symbol" to="/admin" className="[&_img]:size-8" />
         <span className="text-[15px] font-bold">Administración</span>
+        <NotificationBell className="ml-auto" />
       </header>
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left">
@@ -71,6 +76,8 @@ export default function AdminPage() {
                 </div>
               }
             />
+            <Route path="correos" element={<EmailsSection />} />
+            <Route path="reportes" element={<ReportsSection />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </m.div>
@@ -82,19 +89,22 @@ export default function AdminPage() {
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const user = useSession((s) => s.user);
   const logout = useSession((s) => s.logout);
+  const unread = useNotificationsPreview().data?.unreadCount ?? 0;
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2.5 px-5">
         <Logo variant="full" to="/admin" className="[&_img]:h-8" />
         <Badge variant="soft">Admin</Badge>
+        {/* En el menú móvil no: la barra superior ya tiene la suya. */}
+        {!onNavigate && <NotificationBell align="start" className="ml-auto" />}
       </div>
 
       <nav
         aria-label="Panel de administración"
         className="grid gap-0.5 px-3 pt-4"
       >
-        {ADMIN_NAV.map(({ to, label, icon: Icon, end }) => (
+        {ADMIN_NAV.map(({ to, label, icon: Icon, end, unreadCounter }) => (
           <NavLink
             key={to}
             to={to}
@@ -111,6 +121,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           >
             <Icon className="size-4.5 shrink-0" strokeWidth={1.8} />
             {label}
+            {unreadCounter && unread > 0 && (
+              <span className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] leading-5 font-bold text-primary-foreground tabular-nums">
+                <span className="sr-only">, sin leer: </span>
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>

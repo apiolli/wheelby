@@ -1,4 +1,9 @@
-import { ReservationStatus, type Role, type UserStatus } from "@/types/types";
+import {
+  ReservationStatus,
+  type EmailStatus,
+  type Role,
+  type UserStatus,
+} from "@/types/types";
 
 // Filtros en la URL con slugs en español (?rol=admin&estado=desactivada).
 export interface FilterOption<T> {
@@ -45,3 +50,11 @@ export const findFilter = <T>(
   options: FilterOption<T>[],
   slug: string | null,
 ) => options.find((f) => f.slug === slug) ?? options[0];
+
+// Cola de correos: ?estado=pendiente|enviado|fallido.
+export const EMAIL_FILTERS: FilterOption<EmailStatus>[] = [
+  { slug: "todos", label: "Todos los estados" },
+  { slug: "pendiente", label: "Pendientes", value: "Pending" },
+  { slug: "enviado", label: "Enviados", value: "Sent" },
+  { slug: "fallido", label: "Fallidos", value: "Failed" },
+];
