@@ -31,6 +31,7 @@ Programación III · ITLA · 2026-C-3 · Asignación 4
 12. [Notificaciones](#12-notificaciones)
 13. [Reportes](#13-reportes)
 14. [Auditoría](#14-auditoría)
+15. [Verificación y anfitriones](#15-verificación-y-anfitriones)
 
 ---
 
@@ -320,13 +321,19 @@ Se necesitan dos tokens: el **token de Estándar** (`POST /auth/login` con el us
 
 **Rechazar otra solicitud con motivo**
 
-7. Con el **token de Estándar**, `POST /permissions/requests`:
+7. Con el **token de Estándar**, sube dos archivos (PDF, JPG o PNG) con `POST /documents` (campo `file`) y anota sus `id`. Después, `POST /permissions/requests`:
 
    ```json
-   { "permissionCode": "wheelby.publish-vehicle" }
+   {
+     "permissionCode": "wheelby.reserve-vehicle",
+     "attachments": [
+       { "key": "identity-card", "documentId": "<id del primer archivo>" },
+       { "key": "driver-license", "documentId": "<id del segundo archivo>" }
+     ]
+   }
    ```
 
-   → **201** (anótalo como `<id 2>`).
+   → **201** (anótalo como `<id 2>`). Es la verificación de cuenta: lleva los dos documentos que pide (sección 15).
 8. Con el **token de Administrador**, `POST /admin/permissions/requests/<id 2>/reject` **sin motivo**:
 
    ```json
@@ -358,15 +365,40 @@ ORDER BY "CreatedAt" DESC;
 
 Hacen falta tres tokens: **anfitrión** (un Estándar), **inquilino** (otro Estándar, registrado y activado como en el frente 1) y **Administrador**.
 
+**Verificar las cuentas** (reservar y pedir ser anfitrión exigen la cuenta verificada; ningún usuario queda verificado solo, ni siquiera los existentes)
+
+0. Con el **token de anfitrión** y con el **token de inquilino**, cada uno por su lado:
+   1. `POST /documents` dos veces (la cédula y la licencia) y anota los `id`.
+   2. `POST /permissions/requests`:
+
+      ```json
+      {
+        "permissionCode": "wheelby.reserve-vehicle",
+        "attachments": [
+          { "key": "identity-card", "documentId": "<id de la cédula>" },
+          { "key": "driver-license", "documentId": "<id de la licencia>" }
+        ]
+      }
+      ```
+
+      → **201** con el `id`. Con un solo adjunto → **400** `errors.Attachments`: "Falta adjuntar: Licencia de conducir vigente.".
+   3. Con el **token de Administrador**, `POST /admin/permissions/requests/<id>/approve` → **204**. `GET /permissions/mine` (con el token del usuario) devuelve `{ "codes": ["wheelby.reserve-vehicle"] }`.
+
+   Sin este paso, `POST /reservations` → **403** `reservation.account-not-verified` ("Verifica tu cuenta para reservar."), y pedir ser anfitrión → **403** `permission.prerequisite-missing` ("Primero debes completar: Verificación de cuenta.").
+
 **Operación válida: publicar, reservar y confirmar**
 
-1. Con el **token de anfitrión**, `POST /permissions/requests`:
+1. Con el **token de anfitrión**, sube la matrícula del vehículo con `POST /documents` y después `POST /permissions/requests`:
 
    ```json
-   { "permissionCode": "wheelby.publish-vehicle" }
+   {
+     "permissionCode": "wheelby.publish-vehicle",
+     "attachments": [{ "key": "vehicle-registration", "documentId": "<id de la matrícula>" }],
+     "acceptTerms": true
+   }
    ```
 
-   → **201** con el `id` de la solicitud. Con el **token de Administrador**, `POST /admin/permissions/requests/<id>/approve` → **204**.
+   → **201** con el `id` de la solicitud. Con `"acceptTerms": false` → **400** `errors.AcceptTerms`: "Debes aceptar los términos de anfitrión.". Con el **token de Administrador**, `POST /admin/permissions/requests/<id>/approve` → **204**.
 2. Con el **token de anfitrión**, `POST /vehicles`:
 
    ```json
@@ -579,7 +611,7 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **537 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401), la Asignación 4 agregó 99 con dos proyectos nuevos (ver abajo), el rechazo controlado de la API externa sin clave agregó 9 (`ExchangeRateKeyRejectionTests`) eliminar notificaciones leídas agregó 8 (`DeleteNotificationsHandlerTests` y `DeleteNotificationRouteTests`) y el catálogo de municipios agregó 20 (`DominicanMunicipalitiesTests`, `VehicleCityCatalogTests`, `NormalizeVehicleCitiesHandlerTests` y `CitiesEndpointRouteTests`):
+Son **560 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401), la Asignación 4 agregó 99 con dos proyectos nuevos (ver abajo), el rechazo controlado de la API externa sin clave agregó 9 (`ExchangeRateKeyRejectionTests`) eliminar notificaciones leídas agregó 8 (`DeleteNotificationsHandlerTests` y `DeleteNotificationRouteTests`) el catálogo de municipios agregó 20 (`DominicanMunicipalitiesTests`, `VehicleCityCatalogTests`, `NormalizeVehicleCitiesHandlerTests` y `CitiesEndpointRouteTests`) y la verificación y los anfitriones agregaron 23 (sección 15):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
@@ -587,8 +619,8 @@ Son **537 pruebas** en seis proyectos (una prueba con varios casos cuenta una ve
 | `Audit.Test` | `src/backend/src/Core/Audit/Audit.Test/` | 74 | `Failed: 0, Passed: 74` |
 | `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 48 | `Failed: 0, Passed: 48` |
 | `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 74 | `Failed: 0, Passed: 74` |
-| `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 100 | `Failed: 0, Passed: 100` |
-| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 224 | `Failed: 0, Passed: 224` |
+| `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 119 | `Failed: 0, Passed: 119` |
+| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 228 | `Failed: 0, Passed: 228` |
 
 Todas usan fechas y reloj fijos, siguen Arrange/Act/Assert, verifican un solo comportamiento, son independientes entre sí (cada una crea sus dobles y, con EF InMemory, una base con nombre único) y llevan el ID del requisito al inicio del nombre (`RF_DOC_0X_...`, `RF_GP_0X_...`, `RF_NEG_0X_...`, `RF_NOT_XX_...`, `RF_REP_0X_...`, `RF_AUD_0X_...`, `RD_XX_...`).
 
@@ -809,6 +841,17 @@ SELECT * FROM wheelby."Vehicles";
 SELECT * FROM wheelby."Reservations";
 SELECT * FROM documents."Documents";
 SELECT * FROM audit."AuditEntries" ORDER BY "OccurredAt" DESC;
+```
+
+Solicitudes de permiso con sus adjuntos y los términos aceptados (sección 15):
+
+```sql
+SELECT r."Id", r."PermissionCode", r."Status", r."TermsVersion", r."TermsAcceptedAt",
+       a."Key", a."DocumentId", d."FileName", d."DeletedAt"
+FROM permissions."PermissionRequests" r
+LEFT JOIN permissions."PermissionRequestAttachments" a ON a."PermissionRequestId" = r."Id"
+LEFT JOIN documents."Documents" d ON d."Id" = a."DocumentId"
+ORDER BY r."CreatedAt" DESC, a."Key";
 ```
 
 `audit."AuditEntries"` solo admite `SELECT` e `INSERT`: un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` (sección 14.6).
@@ -1338,3 +1381,79 @@ y `SELECT count(*) FROM audit."AuditEntries";` da el mismo número que antes.
 - **El flujo forzado deja dos registros**: `user.password-reset-forced` del Administrador y, cuando el usuario usa el código, `user.password-reset` suyo, que dice que lo **completó** (`completedBy: "self"`) sin afirmar quién lo inició.
 - **Actor `sistema`**: los cambios automáticos (restaurar al Administrador del `.env`) también dejan registro.
 - **Solo el Core se audita** en esta asignación: Control de acceso, Gestión de permisos y Documentos. Wheelby no.
+
+---
+
+## 15. Verificación y anfitriones
+
+Ajustes de diciembre (T4). Para **reservar** hace falta la cuenta verificada, y para **pedir ser anfitrión** hacen falta la verificación, la matrícula y aceptar los términos. Los requisitos los declara cada permiso en su definición (`IPermissionDefinition`), así que Gestión de permisos (Core) no conoce Wheelby.
+
+**Ningún usuario existente queda verificado**: no hay migración ni seed que conceda el permiso. También los anfitriones actuales deben verificarse para reservar; quien ya tenía `wheelby.publish-vehicle` lo conserva.
+
+### 15.1 Reglas
+
+| Permiso | Nombre visible | Requisito previo | Documentos (`key`) | Términos |
+|---|---|---|---|---|
+| `wheelby.reserve-vehicle` | Verificación de cuenta | — | `identity-card` (cédula por ambas caras) y `driver-license` (licencia vigente) | — |
+| `wheelby.publish-vehicle` | Anfitrión | `wheelby.reserve-vehicle` | `vehicle-registration` (matrícula a nombre del solicitante) | `anfitrion-2026-12` |
+
+- Cada documento es **del propio usuario** (subido antes con `POST /documents`) y es PDF, JPG o PNG.
+- Se envían **exactamente** las claves que pide el permiso: sin faltantes, sin claves desconocidas ni repetidas, y sin un mismo documento en dos claves.
+- El Administrador aprueba si los documentos están completos y correctos, o rechaza con un motivo. Tras un rechazo se puede volver a solicitar.
+- Si el usuario **elimina** un documento adjunto mientras la solicitud está pendiente, aprobarla responde **409** y el estado no cambia: hay que rechazarla.
+- Las notificaciones usan el nombre visible ("Nueva solicitud: Verificación de cuenta", "Solicitud rechazada: Anfitrión").
+
+### 15.2 Rutas nuevas y las que cambian
+
+| Ruta | Sesión | Respuesta correcta |
+|---|---|---|
+| `POST /permissions/requests` | Sí | Acepta además `attachments: [{ key, documentId }]` y `acceptTerms` (opcionales). 201; los errores, en 15.3 |
+| `GET /permissions/requests/mine` y `GET /admin/permissions/requests` | Sí / `Administrator` | Cada solicitud agrega `displayName`, `attachments: [{ key, label, documentId, fileName, contentType, missing }]`, `termsVersion` y `termsAcceptedAt`. `missing: true` si el documento ya no existe |
+| `GET /permissions/catalog` | Sí | 200 `[{ code, displayName, description, prerequisiteCodes, requiredAttachments: [{ key, label, allowedContentTypes }], termsVersion }]` |
+| `GET /permissions/mine` | Sí | 200 `{ "codes": ["wheelby.reserve-vehicle"] }`: los permisos concedidos del usuario de la sesión |
+| `POST /admin/permissions/requests/{id}/approve` | `Administrator` | 204; **409** `permission.attachment-missing` si falta un adjunto |
+| `POST /reservations` | Sí | **403** `reservation.account-not-verified` sin la verificación (después del 404 del vehículo, antes de las demás reglas) |
+
+El Administrador abre cada adjunto con `GET /documents/{documentId}/content`, que ya existía.
+
+### 15.3 Códigos de error
+
+| Situación | Respuesta |
+|---|---|
+| Reservar sin la cuenta verificada | 403 `reservation.account-not-verified` "Verifica tu cuenta para reservar." |
+| Pedir ser anfitrión sin la verificación | 403 `permission.prerequisite-missing` "Primero debes completar: Verificación de cuenta." |
+| Falta un documento, sobra uno, una clave repetida o el mismo documento dos veces | 400 `validation`, `errors.Attachments` (p. ej. "Falta adjuntar: Licencia de conducir vigente.") |
+| Un documento que no existe o de otro tipo | 400 `errors.Attachments` ("El documento de … no existe.", "… debe ser PDF, JPG o PNG.") |
+| Un documento de otra persona | 403 `permission.attachment-not-owner` "Solo puedes adjuntar tus propios documentos." |
+| Pedir ser anfitrión sin aceptar los términos | 400 `errors.AcceptTerms` "Debes aceptar los términos de anfitrión." |
+| Aprobar con un adjunto eliminado | 409 `permission.attachment-missing` "Un documento adjunto fue eliminado. Rechaza la solicitud." |
+
+### 15.4 En la aplicación
+
+- `/perfil/verificacion`: sube o elige la cédula y la licencia, y muestra el estado (en revisión, rechazada con el motivo o verificada). Con `?volver=<ruta>` ofrece volver a la reserva.
+- Al reservar sin verificar, en lugar del formulario aparece "Verifica tu cuenta para reservar", con el enlace a la verificación.
+- "Conviértete en anfitrión" abre la solicitud con los tres requisitos (cada uno dice "Cumplido" o "Falta"), la matrícula y los términos.
+- `/admin/verificaciones`: el tipo de solicitud, los adjuntos con "Ver" (o "Eliminado por el usuario"), los términos aceptados y motivos rápidos al rechazar.
+- `/politicas` (pública): `#reservas` y `#anfitriones`.
+
+### 15.5 Cambiar los términos de anfitrión
+
+La versión vive en dos lugares que deben coincidir:
+
+1. `PublishVehiclePermissionDefinition.HostTermsVersion` (`src/backend/src/Domain/Wheelby/Wheelby.Infrastructure/Permissions/`);
+2. `HOST_TERMS_VERSION` y el texto `HOST_TERMS` en `src/frontend/src/features/profile/host-terms.ts`.
+
+Al cambiar el texto se sube la versión en los dos. Si no coinciden, la solicitud de anfitrión de la aplicación muestra "Los términos cambiaron; recarga la página" y no deja enviar. Cada solicitud guarda la versión que se aceptó y la fecha (`TermsVersion` y `TermsAcceptedAt`).
+
+### 15.6 Pruebas
+
+| Requisito | Lo que se verifica |
+|---|---|
+| RF-VER-01 (P) | Sin un adjunto requerido, con una clave desconocida, una clave repetida, el mismo documento en dos claves, un documento inexistente o de otro tipo → 400 en `Attachments`; un documento ajeno → 403 `permission.attachment-not-owner`; una solicitud válida guarda las claves y los ids; `core.demo-action` sigue sin requisitos |
+| RF-ANF-01 (P) | Sin el requisito previo → 403 `permission.prerequisite-missing` y no se crea; sin aceptar los términos → 400 en `AcceptTerms`; con todo, guarda la versión y la fecha de los términos |
+| RF-VER-02 (P) | Aprobar con un adjunto eliminado → 409, sigue `Pending`, sin concesión ni registro de auditoría; con los adjuntos, concede el permiso |
+| RF-VER-03 y 04 (P) | El DTO marca `missing` si el documento ya no existe; el catálogo expone los requisitos; `/permissions/mine` devuelve solo lo del usuario; las rutas existen y exigen sesión |
+| RF-VER-05 (W) | Reservar sin verificar → 403 y no se crea; verificado se crea; un vehículo inexistente sigue en 404; las definiciones de Wheelby se registran con sus requisitos |
+| RF-VER-06 (P) | La notificación usa el nombre visible y no el código |
+
+**Pruebas previas editadas** (autorizadas): `Wheelby.Test/Application/RequestReservationHandlerTests.cs` y `Priority4Tests.cs` (solo un argumento más al constructor: un `IPermissionChecker` que concede) y `Wheelby.Test/Infrastructure/PermissionsIntegrationTests.cs` (solo la preparación: un `IDocumentAccess` de prueba, la verificación concedida y la solicitud de anfitrión con matrícula y términos). Ninguna aserción cambió.

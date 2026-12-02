@@ -41,6 +41,7 @@ Todo lo que se ve vive en la ruta o en su query string, así se puede enlazar, r
 | `/auth/login`, `/auth/registro`, `/auth/recuperar` | Acceso | `?redirect=` (vuelta tras iniciar sesión) |
 | `/auth/activar` | Activación desde el correo | `?userId=&token=` |
 | `/terminos`, `/privacidad` | Textos legales (con o sin sesión) | — |
+| `/politicas` | Política de reservas y de anfitriones (con o sin sesión) | anclas `#reservas` y `#anfitriones` |
 | `/` | Catálogo de vehículos libres (solo rol Estándar) | `?desde=&hasta=&moneda=DOP\|USD\|EUR&tipo=&ciudad=&pagina=` |
 | `/buscar` | Resultados de la búsqueda por fechas, moneda, tipo y ciudad (solo Estándar) | `?desde=&hasta=&moneda=&tipo=auto\|moto\|bicicleta\|scooter\|otro&ciudad=` |
 | `/vehiculos/:id` | Ficha del vehículo: fotos, tipo, ciudad, descripción, disponibilidad, precio y reseñas (solo Estándar) | `?desde=&hasta=&moneda=` |
@@ -54,6 +55,7 @@ Todo lo que se ve vive en la ruta o en su query string, así se puede enlazar, r
 | `/perfil/cuenta`, `seguridad`, `documentos` | Perfil | `documentos?pagina=` |
 | `/perfil/notificaciones` | Correo y avisos: recibir también por correo (los dos roles) | — |
 | `/perfil/reservas` | Reservas como arrendatario | `?pagina=` |
+| `/perfil/verificacion` | Verificación de cuenta: cédula y licencia, y su estado (solo Estándar) | `?volver=<ruta interna>` (validada con `lib/redirect.ts`) |
 | `/perfil/anfitrion` | Solicitar ser anfitrión, "Mis solicitudes" por mes y mis documentos | `?desde=&hasta=&vista=tabla` |
 | `/admin` | Resumen (solo Administrador) | — |
 | `/admin/usuarios` | Usuarios y sus acciones | `?q=&rol=&estado=&pagina=&cuenta=<id>` |
@@ -85,9 +87,17 @@ A dónde lleva cada tipo (`src/lib/notifications.ts`):
 | Tipo | Destino |
 | --- | --- |
 | `permission.request-created` | `/admin/verificaciones` |
-| `permission.request-approved`, `permission.request-rejected` | `/perfil/anfitrion` |
+| `permission.request-approved`, `permission.request-rejected` | `/perfil/anfitrion` (también las de verificación: el tipo no distingue el permiso, y no se decide con el texto) |
 | `reservation.*` con `referenceId` | `/reservas/{referenceId}` |
 | `referenceId` nulo o tipo desconocido | Sin enlace (un tipo desconocido usa un ícono genérico) |
+
+## Verificación y anfitriones
+
+- **Reservar exige la cuenta verificada** (`wheelby.reserve-vehicle`). Sin ella, `/reservar/:id` muestra "Verifica tu cuenta para reservar" en lugar del formulario (también si `POST /reservations` responde 403 `reservation.account-not-verified`), con el enlace a `/perfil/verificacion?volver=…`. Mientras se consultan los permisos (`GET /permissions/mine`) se ve el esqueleto, nunca el formulario.
+- **La solicitud de anfitrión exige la verificación, la matrícula y aceptar los términos** (`HostApplicationSheet`). Cada requisito dice "Cumplido" o "Falta". Los términos viven en `features/profile/host-terms.ts`, con su versión, que debe coincidir con la del catálogo; si no coincide, no se puede enviar.
+- Los documentos que se piden salen del catálogo (`GET /permissions/catalog`), no están fijos en el código. `DocumentSlot` elige uno ya subido o sube uno nuevo con las reglas de "Mis documentos".
+- El Administrador ve en `/admin/verificaciones` el tipo de solicitud, los adjuntos ("Ver" los abre como blob en otra pestaña; "Eliminado por el usuario" si ya no existe), los términos aceptados, y motivos rápidos al rechazar. Un 409 `permission.attachment-missing` al aprobar queda escrito en la tarjeta.
+- Las notificaciones de permisos invalidan todo `["permissions"]`: solicitudes, permisos concedidos y catálogo.
 
 ## Reportes
 
