@@ -5,6 +5,7 @@ import { create } from "zustand";
 import * as authApi from "@/api/auth.api";
 import { onUnauthorized } from "@/api/wheelby-api";
 import { firstName } from "@/lib/format";
+import { resetSessionCache } from "@/lib/query-client";
 import { clearToken, getToken, setToken } from "@/lib/token";
 import type { User } from "@/types/types";
 
@@ -33,6 +34,10 @@ interface SessionState {
 }
 
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+
+// Último usuario con sesión en esta pestaña. Si entra otro, la caché de consultas se vacía antes
+// de dibujar nada autenticado: sus claves no llevan el id del usuario.
+let lastUserId: string | null = null;
 
 // El token guardado no trae su vencimiento a mano: se lee del propio JWT (claim exp).
 function tokenExpiry(token: string): number | null {
@@ -72,6 +77,8 @@ export const useSession = create<SessionState>()((set, get) => ({
       const again = get().endReason === "expired";
       const exp = new Date(expiresAt).getTime();
       setToken(token);
+      if (lastUserId !== user.id) await resetSessionCache();
+      lastUserId = user.id;
       set({ status: "authenticated", endReason: null, user, expiresAt: exp });
       scheduleExpiry(exp);
       showToast(
@@ -97,6 +104,8 @@ export const useSession = create<SessionState>()((set, get) => ({
     authApi.logout().catch(() => {});
     clearToken();
     clearTimeout(expiryTimer);
+    void resetSessionCache();
+    lastUserId = null;
     set({
       status: "anonymous",
       endReason: "logout",
@@ -111,6 +120,8 @@ export const useSession = create<SessionState>()((set, get) => ({
     if (get().status === "anonymous") return;
     clearToken();
     clearTimeout(expiryTimer);
+    void resetSessionCache();
+    lastUserId = null;
     set({
       status: "anonymous",
       endReason: "expired",
@@ -133,7 +144,9 @@ function bootstrap() {
   }
   authApi
     .getMe()
-    .then((user) => {
+    .then(async (user) => {
+      if (lastUserId !== user.id) await resetSessionCache();
+      lastUserId = user.id;
       useSession.setState({ status: "authenticated", user, expiresAt: exp });
       scheduleExpiry(exp);
     })
