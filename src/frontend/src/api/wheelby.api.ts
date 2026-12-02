@@ -9,6 +9,7 @@ import type {
   ReservationDocumentKind,
   Vehicle,
   VehicleAvailability,
+  Municipality,
   VehiclePhoto,
   VehicleType,
 } from "@/types/types";
@@ -37,6 +38,10 @@ export const searchAvailable = (q: AvailabilityQuery) =>
     .then((r) => r.data);
 
 // P1: ficha por URL directa. Siempre en DOP (la conversión solo viene en la búsqueda).
+// Los 158 municipios (RF-CAT-06). Público y fijo: el navegador lo guarda un día.
+export const listCities = () =>
+  wheelbyApi.get<Municipality[]>("/cities").then((r) => r.data);
+
 export const getVehicle = (id: string) =>
   wheelbyApi.get<Vehicle>(`/vehicles/${id}`).then((r) => r.data);
 

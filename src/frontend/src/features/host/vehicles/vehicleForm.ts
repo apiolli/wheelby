@@ -3,14 +3,13 @@ import { z } from "zod";
 import { vehicleSchema } from "@/lib/schemas";
 import type { Vehicle, VehicleType } from "@/types/types";
 
-export const CITY_MAX = 80;
 export const DESCRIPTION_MAX = 1000;
 
-// Mismas reglas que Vehicle.Create/Update en el backend; tipo, ciudad y descripción (P4) son
-// opcionales.
+// Mismas reglas que Vehicle.Create/Update en el backend. La ciudad es obligatoria y es el nombre
+// oficial de un municipio (RF-CAT-03): la pone MunicipalityPicker. La descripción es opcional.
 export const vehicleFormSchema = vehicleSchema.extend({
   type: z.enum(["Car", "Motorcycle", "Bicycle", "Scooter", "Other"]),
-  city: z.string().trim().max(CITY_MAX, `Máximo ${CITY_MAX} caracteres.`),
+  city: z.string().min(1, "Elige un municipio de la lista."),
   description: z
     .string()
     .trim()

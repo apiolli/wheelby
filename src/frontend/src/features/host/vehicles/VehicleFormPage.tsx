@@ -11,6 +11,8 @@ import { Loading, Skeleton } from "@/components/custom/Skeletons";
 import { NotFoundPage } from "@/features/errors/ErrorPages";
 import { getVehicle, publishVehicle, updateVehicle } from "@/api/wheelby.api";
 import FormField from "@/components/custom/FormField";
+import MunicipalityPicker from "@/components/custom/MunicipalityPicker";
+import { useMunicipalities } from "@/hooks/useMunicipalities";
 import { inputClass } from "@/lib/form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -19,12 +21,12 @@ import { features } from "@/lib/features";
 import { queryKeys } from "@/lib/query-keys";
 import { VEHICLE_TYPE_LABEL, VEHICLE_TYPES } from "@/lib/labels";
 import { fieldErrors } from "@/lib/schemas";
+import { findMunicipality } from "@/lib/text";
 import { showToast, useSession } from "@/stores/session.store";
 import type { Vehicle } from "@/types/types";
 import PhotosField from "./PhotosField";
 import { usePhotoUploads } from "./usePhotoUploads";
 import {
-  CITY_MAX,
   DESCRIPTION_MAX,
   EMPTY_VEHICLE,
   valuesFrom,
@@ -81,6 +83,18 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
     Partial<Record<keyof VehicleFormValues, boolean>>
   >({});
   const [submitted, setSubmitted] = useState(false);
+
+  // RF-CAT-03: al editar, una ciudad que no es del catálogo empieza vacía y con el error; si
+  // coincide salvo por tildes o mayúsculas, se precarga con el nombre oficial. Se ajusta una vez,
+  // cuando llega la lista.
+  const cities = useMunicipalities();
+  const [cityChecked, setCityChecked] = useState(!vehicle?.city);
+  if (!cityChecked && cities.data) {
+    setCityChecked(true);
+    const official = findMunicipality(cities.data, values.city)?.name ?? "";
+    if (official !== values.city) setValues((v) => ({ ...v, city: official }));
+    if (!official) setTouched((t) => ({ ...t, city: true }));
+  }
 
   const errors = fieldErrors(vehicleFormSchema, values);
   const shown = (key: keyof VehicleFormValues) =>
@@ -228,7 +242,7 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
     className: "uppercase",
   });
   const priceError = shown("pricePerDay") ?? serverField("pricePerDay");
-  const city = text("city", { placeholder: "Santiago", maxLength: CITY_MAX });
+  const cityError = shown("city") ?? serverField("city");
 
   // Vista previa: la tarjeta del catálogo con los valores escritos, con un fundido corto.
   const preview = useDeferredValue(values);
@@ -408,14 +422,19 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
                     })}
                   </div>
                 </Section>
-                <Section title="Ubicación" optional>
-                  <FormField
-                    id="v-city"
-                    label="Ciudad"
-                    error={city.error}
-                    className="max-w-90"
-                  >
-                    {city.input}
+                <Section title="Ubicación">
+                  <FormField id="v-city" label="Ciudad" className="max-w-90">
+                    <MunicipalityPicker
+                      id="v-city"
+                      value={values.city}
+                      onChange={(name) => {
+                        set("city")(name);
+                        setTouched((t) => ({ ...t, city: true }));
+                      }}
+                      required
+                      error={cityError}
+                      className={inputClass(Boolean(cityError))}
+                    />
                   </FormField>
                 </Section>
                 <Section title="Descripción" optional>

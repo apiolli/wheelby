@@ -83,6 +83,12 @@ export interface Vehicle {
   coverPhotoId: string | null;
 }
 
+// GET /cities: un municipio del catálogo (RF-CAT-06). name es el nombre oficial que se guarda.
+export interface Municipality {
+  name: string;
+  province: string;
+}
+
 export type VehicleType =
   "Car" | "Motorcycle" | "Bicycle" | "Scooter" | "Other";
 

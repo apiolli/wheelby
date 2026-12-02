@@ -145,7 +145,7 @@ src/
 
 El prototipo usa datos simulados. Donde la API no tiene la función, se adaptó o se quitó en lugar de inventarla:
 
-- **Ciudad:** la API filtra por coincidencia **exacta**, sin distinguir mayúsculas: "santiago" encuentra "Santiago", pero no "Santiago de los Caballeros", y "Bávaro" no encuentra "Bavaro". Tampoco hay un endpoint que liste las ciudades, así que las sugerencias del filtro son las ciudades de los resultados ya cargados sin filtro de ciudad, y el campo recuerda escribirla tal como la publicó el anfitrión.
+- **Ciudad:** la ciudad se elige de los 158 municipios oficiales (`GET /cities`); no se escribe libre. `MunicipalityPicker` (combobox: filtra por nombre y provincia sin tildes, ↑ ↓ Enter Escape) se usa en el chip "Ciudad", en la búsqueda móvil y en el formulario del vehículo, donde es obligatoria. En la URL, `?ciudad=` que coincide con un municipio se reescribe con el nombre oficial; si la API responde 400 en `city` (municipio desconocido), se quita con un aviso. Los alias (`santiago` → Santiago de los Caballeros) los resuelve la API. Al editar un vehículo con una ciudad fuera del catálogo, el campo empieza vacío con el error.
 - **Datos del vehículo:** el anfitrión carga tipo, ciudad, descripción y hasta 10 fotos (`src/lib/features.ts`). Las tarjetas muestran el tipo y la ciudad; la ficha, además, la descripción. Las reservas no muestran el tipo: la API de reservas no lo devuelve.
 - **Calificación:** la API no tiene una calificación del vehículo. La ficha muestra las reseñas de reservas completadas y su promedio, calculado en el cliente; las tarjetas del catálogo no llevan calificación.
 - **Favoritos:** no existen en la API; se quitaron.

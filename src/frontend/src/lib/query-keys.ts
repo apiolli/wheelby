@@ -7,6 +7,8 @@ import type {
 // Claves de TanStack Query, en un solo lugar para invalidar sin errores de tecleo.
 export const queryKeys = {
   available: (q: object) => ["vehicles", "available", q] as const,
+  // Catálogo de municipios: no cambia, se pide una vez.
+  cities: ["cities"] as const,
   vehicle: (id: string) => ["vehicles", id] as const,
   availability: (id: string, from: string, to: string) =>
     ["vehicles", id, "availability", from, to] as const,

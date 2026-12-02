@@ -18,6 +18,7 @@ import { vehicleNoun } from "@/lib/labels";
 import { vehicleTypeSlug, type Currency } from "@/lib/schemas";
 import type { PagedResult, Vehicle, VehicleType } from "@/types/types";
 import FilterRow from "./components/FilterRow";
+import { useCityParam } from "./useCityParam";
 import { useCurrencyFallback } from "./useCurrencyFallback";
 import TypeBar from "./components/TypeBar";
 import { readSearch, vehicleHref } from "./params";
@@ -35,6 +36,8 @@ export default function SearchPage() {
   const results = useVehicleSearch(search);
   // Sin clave de la API externa: vuelve a DOP con un aviso en vez de un error de sección.
   const currencyBlocked = useCurrencyFallback(results.error, search.currency);
+  // Un municipio que no existe: se quita de la URL con un aviso en vez de un error de sección.
+  const cityRejected = useCityParam(search.city, results.error);
   const [datesOpen, setDatesOpen] = useState(false);
 
   const update = (changes: Record<string, string | null>) => {
@@ -75,7 +78,10 @@ export default function SearchPage() {
     : results.items;
   const total = fallback ? (fallback.pages[0]?.totalItems ?? 0) : results.total;
   const fieldMessages = badRequest
-    ? [apiError!.fields.type, apiError!.fields.city].filter(Boolean)
+    ? [
+        apiError!.fields.type,
+        cityRejected ? undefined : apiError!.fields.city,
+      ].filter(Boolean)
     : [];
   // La ciudad como la escribió el anfitrión, si los resultados la traen.
   const cityName =
@@ -138,7 +144,7 @@ export default function SearchPage() {
         )}
       </m.header>
 
-      {results.isPending || currencyBlocked ? (
+      {results.isPending || currencyBlocked || cityRejected ? (
         <VehicleGridSkeleton className={RESULTS_GRID} />
       ) : results.isError && !fallback ? (
         <SectionError
