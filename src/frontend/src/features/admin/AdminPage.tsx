@@ -73,7 +73,7 @@ export default function AdminPage() {
               path="documentos"
               element={
                 <div className="rounded-2xl border border-border-soft bg-background p-5 md:p-6">
-                  <DocumentsSection />
+                  <DocumentsSection showAuditLink />
                 </div>
               }
             />

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, m } from "motion/react";
 import { Download, FileText, LoaderCircle, Trash2, Upload } from "lucide-react";
 import type { ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { errorMessage } from "@/api/errors";
 import {
@@ -39,6 +39,9 @@ interface DocumentsManagerProps {
   restrictTypes?: boolean;
   // Texto bajo la lista (privacidad, formatos).
   footnote?: ReactNode;
+  // Enlace "Historial" a la auditoría de cada documento. Lo pasa solo el panel del
+  // Administrador: el componente no consulta el rol.
+  showAuditLink?: boolean;
 }
 
 // Manejador de documentos: subir, listar, descargar y eliminar. El Administrador ve los de todos.
@@ -46,6 +49,7 @@ export default function DocumentsManager({
   heading,
   restrictTypes,
   footnote,
+  showAuditLink,
 }: DocumentsManagerProps) {
   const [params] = useSearchParams();
   const page = pageParam(params);
@@ -184,6 +188,15 @@ export default function DocumentsManager({
                         ` · Cuenta #${shortId(doc.ownerId)}`}
                     </p>
                   </div>
+                  {showAuditLink && (
+                    <Link
+                      to={`/admin/auditoria?tipo=documento&entidad=${doc.id}`}
+                      aria-label={`Historial de ${doc.fileName}`}
+                      className="rounded px-1 text-[13px] font-semibold text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Historial
+                    </Link>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon-sm"
