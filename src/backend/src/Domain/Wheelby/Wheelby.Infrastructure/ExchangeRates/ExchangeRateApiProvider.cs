@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SharedKernel.Exceptions;
 using Wheelby.Application.Abstractions;
+using Wheelby.Domain.Errors;
 
 namespace Wheelby.Infrastructure.ExchangeRates;
 
@@ -38,7 +39,7 @@ internal sealed class ExchangeRateApiProvider(
             return cached;
 
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
-            throw new ServiceUnavailableException(MissingKeyMessage);
+            throw new ServiceUnavailableException(MissingKeyMessage, WheelbyErrorCodes.ExchangeRateMissingKey);
 
         var (statusCode, body) = await SendAsync(fromCurrency, toCurrency, cancellationToken);
         var rate = ParseRate(statusCode, body, toCurrency);
@@ -110,7 +111,8 @@ internal sealed class ExchangeRateApiProvider(
 
         throw errorType switch
         {
-            "invalid-key" or "inactive-account" => new ServiceUnavailableException(RejectedKeyMessage),
+            "invalid-key" or "inactive-account" => new ServiceUnavailableException(
+                RejectedKeyMessage, WheelbyErrorCodes.ExchangeRateRejectedKey),
             "unsupported-code" or "unknown-code" => new BadRequestException(
                 string.Create(CultureInfo.InvariantCulture, $"La moneda {toCurrency} no está soportada.")),
             "quota-reached" => new ServiceUnavailableException(QuotaReachedMessage),

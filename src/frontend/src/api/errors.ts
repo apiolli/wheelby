@@ -81,5 +81,8 @@ export const ERROR_CODES = {
   vehicleNotFound: "vehicle.not-found",
   reservationNotFound: "reservation.not-found",
   notificationNotFound: "notification.not-found",
+  // API externa de tasas: sin clave o con una clave rechazada (503).
+  exchangeRateMissingKey: "exchange-rate.missing-key",
+  exchangeRateRejectedKey: "exchange-rate.rejected-key",
   validation: "validation",
 } as const;

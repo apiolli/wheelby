@@ -5,6 +5,7 @@ using SharedKernel.Exceptions;
 using Wheelby.Application.Abstractions;
 using Wheelby.Application.Common;
 using Wheelby.Application.DTOs;
+using Wheelby.Domain.Errors;
 
 namespace Wheelby.Application.Features.SearchAvailableVehicles;
 
@@ -36,15 +37,18 @@ internal sealed class SearchAvailableVehiclesQueryHandler(
             return page;
 
         // Una sola consulta de la tasa para toda la página (el proveedor la cachea).
-        // Si el servicio externo no está disponible, la búsqueda no falla: responde
-        // en DOP con los campos de conversión en null. Una moneda no soportada
-        // sigue siendo un 400.
+        // - Sin clave, o con una clave que el servicio rechaza: rechazo controlado, 503 con
+        //   code (exchange-rate.missing-key o exchange-rate.rejected-key). Es un problema de
+        //   configuración y repetir no lo arregla.
+        // - Servicio caído, lento o sin cuota: la búsqueda no falla; responde en DOP con los
+        //   campos de conversión en null (la causa queda en el log).
+        // - Moneda no soportada: 400.
         decimal rate;
         try
         {
             rate = await exchangeRates.GetRateAsync(BaseCurrency, query.Currency, cancellationToken);
         }
-        catch (ServiceUnavailableException ex)
+        catch (ServiceUnavailableException ex) when (!IsKeyProblem(ex))
         {
             logger.LogWarning("Exchange rate unavailable, answering in {Currency}: {Reason}", BaseCurrency, ex.Message);
             return page;
@@ -61,4 +65,7 @@ internal sealed class SearchAvailableVehiclesQueryHandler(
 
         return page with { Items = converted };
     }
+
+    private static bool IsKeyProblem(ServiceUnavailableException ex) =>
+        ex.Code is WheelbyErrorCodes.ExchangeRateMissingKey or WheelbyErrorCodes.ExchangeRateRejectedKey;
 }
