@@ -373,3 +373,6 @@ export const AUDIT_FILTER_PARAMS = [
   "desde",
   "hasta",
 ];
+
+// Hoy en UTC (yyyy-MM-dd): el día del filtro de auditoría, no el de la hora local.
+export const todayUtcDay = () => new Date().toISOString().slice(0, 10);
