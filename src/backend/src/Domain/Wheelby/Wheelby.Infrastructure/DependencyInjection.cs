@@ -71,6 +71,7 @@ public static class DependencyInjection
                 npgsql.MigrationsHistoryTable("__EFMigrationsHistory", WheelbyDbContext.Schema)));
 
         services.AddScoped<IVehicleRepository, VehicleRepository>();
+        services.AddScoped<IVehicleCityStore, VehicleRepository>();
         services.AddScoped<IReservationRepository, ReservationRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<IVehicleReadStore, VehicleReadStore>();

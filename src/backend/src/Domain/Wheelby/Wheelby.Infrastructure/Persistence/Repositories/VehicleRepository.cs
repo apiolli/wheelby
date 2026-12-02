@@ -4,8 +4,12 @@ using Wheelby.Domain.Vehicles;
 
 namespace Wheelby.Infrastructure.Persistence;
 
-internal sealed class VehicleRepository(WheelbyDbContext db) : IVehicleRepository
+internal sealed class VehicleRepository(WheelbyDbContext db) : IVehicleRepository, IVehicleCityStore
 {
+    // RF-CAT-05: con seguimiento, para que la normalización guarde con la unidad de trabajo.
+    public async Task<IReadOnlyList<Vehicle>> ListWithCityAsync(CancellationToken cancellationToken)
+        => await db.Vehicles.Where(v => v.City != null).ToListAsync(cancellationToken);
+
     public Task<Vehicle?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
         => db.Vehicles.FirstOrDefaultAsync(v => v.Id == id, cancellationToken);
 
