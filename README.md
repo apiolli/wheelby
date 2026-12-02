@@ -472,12 +472,15 @@ Los precios publicados están en **pesos dominicanos (DOP)**. Si la búsqueda tr
 
 ### 6.1 Sin clave o con la API caída
 
-El resto del proyecto funciona igual, y la búsqueda **con** `currency` tampoco falla: si el servicio externo no está disponible, responde **200** con los precios en DOP y `convertedPricePerDay`, `convertedCurrency` y `exchangeRate` en `null`. El motivo queda en el log de la API.
+El resto del proyecto funciona igual: solo la búsqueda **con** `currency` depende del servicio externo.
+
+- **Sin clave, o con una clave que el servicio rechaza: rechazo controlado.** Es un problema de configuración y repetir no lo arregla, así que la búsqueda responde **503** `problem+json` con un `code` estable, el mensaje en `detail` y su `traceId`. La clave nunca aparece en la respuesta ni en el log.
+- **Servicio caído, lento o sin cuota: no se rechaza.** Es pasajero, así que la búsqueda responde **200** con los precios en DOP y `convertedPricePerDay`, `convertedCurrency` y `exchangeRate` en `null`. El motivo queda en el log de la API.
 
 | Situación | Respuesta |
 |---|---|
-| `ExchangeRate__ApiKey` vacía | **200** en DOP, sin conversión |
-| Clave de ejemplo o inválida | **200** en DOP, sin conversión |
+| `ExchangeRate__ApiKey` vacía | **503**, `code` = `exchange-rate.missing-key`, "La conversión de moneda no está disponible: falta configurar ExchangeRate__ApiKey." |
+| Clave de ejemplo o inválida (el servicio responde `invalid-key` o `inactive-account`) | **503**, `code` = `exchange-rate.rejected-key`, "El servicio de tasas de cambio rechazó la clave configurada." |
 | La API no responde o responde algo inválido | **200** en DOP, sin conversión |
 | Se agotó la cuota | **200** en DOP, sin conversión |
 | Moneda que el proveedor no conoce (por ejemplo `XYZ`) | **400** "La moneda XYZ no está soportada." |
@@ -489,7 +492,9 @@ Para comprobarlo con la clave de ejemplo de `.env.example`, con el token de un E
 GET /vehicles/available?from=2030-01-10T10:00:00Z&to=2030-01-12T10:00:00Z&currency=USD
 ```
 
-→ **200** con `convertedPricePerDay: null` en cada vehículo.
+→ **503** con `code` = `exchange-rate.rejected-key`. Con `ExchangeRate__ApiKey=` vacía en `.env` (y `docker compose up` para recargarla) → **503** con `code` = `exchange-rate.missing-key`. La misma búsqueda **sin** `currency` → **200**: el resto no depende de la clave.
+
+La app web no muestra un error en ese caso: avisa con el mensaje del servidor y vuelve a mostrar los precios en DOP.
 
 ### 6.2 Formato de la respuesta
 
@@ -555,7 +560,7 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **500 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401) y la Asignación 4 agregó 99, con dos proyectos nuevos (ver abajo):
+Son **509 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401), la Asignación 4 agregó 99 con dos proyectos nuevos (ver abajo) y el rechazo controlado de la API externa sin clave agregó 9 (`ExchangeRateKeyRejectionTests`):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
@@ -564,7 +569,7 @@ Son **500 pruebas** en seis proyectos (una prueba con varios casos cuenta una ve
 | `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 48 | `Failed: 0, Passed: 48` |
 | `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 66 | `Failed: 0, Passed: 66` |
 | `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 100 | `Failed: 0, Passed: 100` |
-| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 195 | `Failed: 0, Passed: 195` |
+| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 204 | `Failed: 0, Passed: 204` |
 
 Todas usan fechas y reloj fijos, siguen Arrange/Act/Assert, verifican un solo comportamiento, son independientes entre sí (cada una crea sus dobles y, con EF InMemory, una base con nombre único) y llevan el ID del requisito al inicio del nombre (`RF_DOC_0X_...`, `RF_GP_0X_...`, `RF_NEG_0X_...`, `RF_NOT_XX_...`, `RF_REP_0X_...`, `RF_AUD_0X_...`, `RD_XX_...`).
 
@@ -631,8 +636,9 @@ Abreviaturas: **D** = `Domain/`, **A** = `Application/`, **I** = `Infrastructure
 
 Práctica 4, API externa (RD-07, RD-08, RD-10):
 
-- **Búsqueda con moneda (A, `SearchAvailableVehiclesCurrencyTests.cs`):** sin `currency` o con `DOP` no llama al proveedor; con `USD` convierte con la tasa y redondea a 2 decimales, y llama una sola vez aunque haya varios vehículos; un 503 del proveedor se propaga; el validador rechaza `US`, `USDX`, `12$` y `usd` y acepta `USD` y `null`.
+- **Búsqueda con moneda (A, `SearchAvailableVehiclesCurrencyTests.cs`):** sin `currency` o con `DOP` no llama al proveedor; con `USD` convierte con la tasa y redondea a 2 decimales, y llama una sola vez aunque haya varios vehículos; si el proveedor está caído responde en DOP sin conversión; el validador rechaza `US`, `USDX`, `12$` y `usd` y acepta `USD` y `null`.
 - **`ExchangeRateApiProvider` (I, `ExchangeRateApiProviderTests.cs`)**, con un `HttpMessageHandler` falso y sin red: sin clave responde 503 sin hacer peticiones; la clave va en la cabecera y no en la URL; `success` devuelve la tasa; `invalid-key`, `inactive-account` y `quota-reached` dan 503; timeout, error de red y JSON inválido dan 503; `unsupported-code` da 400; el segundo pedido del mismo par usa la caché; la clave no aparece en ningún mensaje de excepción.
+- **Rechazo controlado sin clave (RD-08, `ExchangeRateKeyRejectionTests.cs`):** sin clave (`null`, vacía o en blanco) el proveedor lanza 503 con `code` = `exchange-rate.missing-key`; con `invalid-key` o `inactive-account`, `exchange-rate.rejected-key`; la cuota agotada no lleva `code` de clave; la búsqueda con `currency` se rechaza con 503 y ese `code` en los dos casos, y sin `currency` no se rechaza aunque falte la clave.
 
 Práctica 3:
 
@@ -744,7 +750,7 @@ Todas se definen en **`.env`** (copia de `.env.example`). Ningún valor real est
 | `Notifications__MaxEmailAttempts` | No (5, mínimo 1) | Intentos de envío de cada correo antes de dejarlo `Failed` (RF-NOT-10). Con 0 o menos, la API y el Worker no arrancan y el log dice por qué | API y Worker |
 | `Documents__MaxFileSizeBytes` | No (10485760 = 10 MB) | Tamaño máximo de cada documento | API |
 | `Documents__StoragePath` | No (la imagen usa `/app/data/documents`) | Carpeta de los documentos, dentro del volumen `wheelby-documents` | API |
-| `ExchangeRate__ApiKey` | No | Clave de ExchangeRate-API. Sin ella, la búsqueda con `currency` responde 200 en DOP sin conversión (sección 6.1) | API |
+| `ExchangeRate__ApiKey` | No | Clave de ExchangeRate-API. Sin ella, o si el servicio la rechaza, la búsqueda con `currency` responde 503 con `code` (sección 6.1); sin `currency`, todo funciona igual | API |
 | `ExchangeRate__BaseUrl` | No (`https://v6.exchangerate-api.com/v6/`) | Dirección del proveedor | API |
 | `ExchangeRate__TimeoutSeconds` | No (5) | Tiempo máximo de espera de la API externa | API |
 | `ExchangeRate__CacheMinutes` | No (60) | Minutos que se guarda cada tasa en memoria | API |

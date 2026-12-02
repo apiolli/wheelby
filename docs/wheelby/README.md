@@ -86,6 +86,7 @@ Sin sesión → **401**. Con sesión pero sin el rol del grupo → **403**.
 | `review.not-allowed`, `review.duplicate`, `review.invalid-data` | 409, 409, 400 | Reseñar sin `Completed`, por segunda vez o con datos inválidos. |
 | `vehicle.overlap` | 409 | Solapa con una reserva `Confirmed` o `InProgress`. |
 | `reservation.invalid-transition` | 409 | Transición inexistente o desde un estado terminal. |
+| `exchange-rate.missing-key`, `exchange-rate.rejected-key` | 503 | Búsqueda con `currency` sin `ExchangeRate__ApiKey` o con una clave que el servicio rechaza. |
 | `internal` | 500 | Error no controlado. |
 
 Los códigos de Wheelby viven en `WheelbyErrorCodes`; los genéricos, en `Host.WebAPI/ErrorHandling/ErrorCodes`. Un código publicado no se renombra.
@@ -148,7 +149,8 @@ Para autenticarte en Scalar: ejecuta `POST /auth/login`, copia el `accessToken` 
   - Sin `currency`, o con `DOP`, no se llama a la API externa y los tres campos quedan en `null`.
   - `currency` que no son 3 letras (`US`, `USDX`, `12$`) → **400**.
   - Moneda que el proveedor no soporta → **400** ("La moneda XYZ no está soportada.").
-  - Sin `ExchangeRate__ApiKey`, con una clave inválida, con la cuota agotada o con la API caída → **200** con los precios en DOP y los tres campos de conversión en `null` (la búsqueda nunca falla por el servicio externo). La tasa se cachea `ExchangeRate__CacheMinutes` minutos. Ver la sección «API externa» del README principal.
+  - Sin `ExchangeRate__ApiKey` → **503** `exchange-rate.missing-key`; con una clave que el servicio rechaza (incluida la de ejemplo) → **503** `exchange-rate.rejected-key`. Es un rechazo controlado: `problem+json` con `code` y `traceId`, sin la clave.
+  - Con la cuota agotada o con la API caída → **200** con los precios en DOP y los tres campos de conversión en `null` (un fallo pasajero del servicio externo no tumba la búsqueda). La tasa se cachea `ExchangeRate__CacheMinutes` minutos. Ver la sección «API externa» del README principal.
 
 ### F3 — Solicitar reserva
 
