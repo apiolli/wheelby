@@ -27,7 +27,7 @@ El rechazo del anfitrión es una cancelación con motivo obligatorio, en lugar d
 | `Host` | El anfitrión, dueño del vehículo. Perfil de negocio de Wheelby, no un rol del Core. |
 | `System` | La plataforma, sin usuario detrás. Solo expira solicitudes vencidas (job del Worker). |
 
-La máquina verifica el **tipo** de actor. Comprobar que un usuario concreto es el dueño del vehículo o el inquilino de esa reserva será trabajo de los casos de uso (no incluido aquí).
+La máquina verifica el **tipo** de actor. Que el usuario concreto sea el dueño del vehículo o el inquilino de esa reserva lo comprueban los casos de uso antes de llamar a la máquina: 403 `reservation.not-host` o `reservation.not-participant`.
 
 ## Tabla de transiciones (RD-04)
 
@@ -42,6 +42,22 @@ La máquina verifica el **tipo** de actor. Comprobar que un usuario concreto es 
 | `InProgress` | `Completed` | `Host` | El alquiler terminó (`utcNow >= EndDate`). |
 
 Las comprobaciones con la fecha de inicio son guardas de cada transición (`Func` en la misma tabla). Los métodos de dominio reciben `utcNow` por parámetro (RD-11). Las fechas se comparan en UTC; la zona horaria del usuario se tratará en la interfaz.
+
+## Crear la reserva (→ `Pending`)
+
+`POST /reservations` crea la reserva en `Pending` (`Reservation.Create`). No es una transición de la tabla: antes de crearla, el caso de uso comprueba, en este orden:
+
+| # | Comprobación | Si falla |
+|---|---|---|
+| 1 | Forma de la petición (`FluentValidation`) | 400 `validation` |
+| 2 | El vehículo existe | 404 `vehicle.not-found` |
+| 3 | El inquilino tiene la cuenta verificada (`wheelby.reserve-vehicle`, ajustes de diciembre T4) | 403 `reservation.account-not-verified` |
+| 4 | No es su propio vehículo | 403 `reservation.own-vehicle` |
+| 5 | El vehículo está activo | 409 `vehicle.inactive` |
+| 6 | No hay una reserva bloqueante (`Confirmed` o `InProgress`) que se solape | 409 `vehicle.overlap` |
+| 7 | Datos del dominio (fechas UTC, inicio futuro, `StartDate < EndDate`) | 400, `InvalidReservationDataException` |
+
+El precio por día se congela al crear (`TotalAmount`). Dos confirmaciones simultáneas que se solapan las cierra la restricción `EXCLUDE no_blocking_overlap` de PostgreSQL: la segunda responde 409 `vehicle.overlap`.
 
 ## Historial y avisos
 
@@ -88,7 +104,7 @@ stateDiagram-v2
 
 - **Un solo lugar (RD-04):** estados en `ReservationStatus`, tabla en `ReservationStateMachine.AllowedTransitions`. Buscar asignaciones a `Status` en `src/` solo encuentra la creación y `Reservation.TransitionTo`.
 - **El Core no depende del negocio (RD-03):** ningún proyecto de `Core/` ni de `Shared/` referencia `Wheelby.*`; solo `Host.WebAPI` referencia `Wheelby.Infrastructure`. `VehicleId` y `RenterId` son `Guid` sin clave foránea hacia otros esquemas; la integridad entre módulos se garantizará en los casos de uso.
-- **Persistencia:** esquema propio `wheelby`, tabla `Reservations` (`Status` guardado como texto), migración `InitialReservations` aplicada al arrancar por `Host.WebAPI`.
+- **Persistencia:** esquema propio `wheelby`, tablas `Reservations` (`Status` guardado como texto) y `ReservationStatusHistory`. Las migraciones (`InitialReservations`, `FreezeReservationPrice`, `ReservationHistoryDocumentsReviewsPhotos` y `NoBlockingOverlap`, con la restricción `EXCLUDE`) las aplica al arrancar solo `Host.WebAPI`.
 
 ---
 
@@ -146,11 +162,15 @@ Cualquier otro par fuera de la tabla también se rechaza. Si la máquina rechaza
 
 | Situación | Excepción | HTTP |
 |---|---|---|
-| Datos inválidos al crear (código mal formado, ids vacíos, fecha no UTC) | `InvalidPermissionRequestDataException` | 400 |
+| Datos inválidos al crear (código mal formado, ids vacíos, fecha no UTC, adjuntos o términos fuera de forma) | `InvalidPermissionRequestDataException` | 400 |
 | Rechazo sin motivo | `RejectionReasonRequiredException` | 400 |
 | Resolver la propia solicitud | `CannotResolveOwnPermissionRequestException` | 403 |
 | El actor no puede ejecutar la transición | `PermissionRequestTransitionNotAllowedException` | 403 |
 | Par (origen, destino) fuera de la tabla, transición prohibida explícita u origen terminal | `InvalidPermissionRequestTransitionException` | 409 |
+
+**Antes de crear la solicitud** (ajustes de diciembre T4), el caso de uso comprueba los requisitos que declara la definición del permiso (`IPermissionDefinition`): el requisito previo (403 `permission.prerequisite-missing`), los documentos adjuntos (400 en `attachments`, o 403 `permission.attachment-not-owner` si son de otra persona) y la aceptación de los términos (400 en `acceptTerms`). Un permiso sin requisitos, como `core.demo-action`, se crea igual que antes.
+
+**Antes de aprobar**, si un documento adjunto ya no existe, responde 409 `permission.attachment-missing` sin llamar a la máquina: el estado sigue `Pending`, no se concede nada ni se deja registro de auditoría, y el Administrador debe rechazarla.
 
 ## Diagrama
 
@@ -168,7 +188,7 @@ stateDiagram-v2
 ## Notas de diseño
 
 - **Un solo lugar (RD-04):** estados en `PermissionRequestStatus`, tabla en `PermissionRequestStateMachine.AllowedTransitions`. Buscar asignaciones a `Status` en `src/Core/Permissions/` solo encuentra la creación y `PermissionRequest.TransitionTo`.
-- **El Core es independiente (RD-03):** `Permissions.*` no referencia `Wheelby.*` ni ningún otro módulo de negocio; solo conversa con `AccessControl.Contracts` (`ICurrentUser`, `AccessControlPolicies`).
-- **Persistencia:** esquema propio `permissions`, tablas `PermissionRequests` (`Status` guardado como texto) y `PermissionGrants`, migraciones aplicadas al arrancar por `Host.WebAPI`.
+- **El Core es independiente (RD-03):** `Permissions.*` no referencia `Wheelby.*` ni ningún otro módulo de negocio. Solo usa contratos de otros módulos del Core: `AccessControl.Contracts` (`ICurrentUser`, `AccessControlPolicies`), `Audit.Contracts` (historial), `Notifications.Contracts` (avisos) y `Documents.Contracts` (adjuntos). Lo específico de Wheelby (requisitos, documentos, términos) llega por las definiciones que Wheelby registra.
+- **Persistencia:** esquema propio `permissions`, tablas `PermissionRequests` (`Status` guardado como texto, más `TermsVersion` y `TermsAcceptedAt`), `PermissionRequestAttachments` y `PermissionGrants`, migraciones aplicadas al arrancar por `Host.WebAPI`.
 - **Concurrencia:** `PermissionRequests` usa la columna de sistema `xmin` de PostgreSQL como token de concurrencia; una actualización simultánea se rechaza con 409.
-- **Aplicación automática:** la transición `Approved → Applied` no tiene ruta HTTP: ocurre dentro de la misma operación que aprueba, junto con la creación de `PermissionGrant`.
+- **Aplicación automática:** la transición `Approved → Applied` no tiene ruta HTTP: ocurre dentro de la misma operación que aprueba, junto con la creación de `PermissionGrant` y el registro de auditoría (`permission.request-approved`).
