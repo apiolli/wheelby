@@ -45,7 +45,7 @@ Las comprobaciones con la fecha de inicio son guardas de cada transición (`Func
 
 ## Historial y avisos
 
-`Reservation.TransitionTo` agrega, además del cambio de `Status`, una fila a `ReservationStatusHistory` (desde, hacia, actor, usuario, motivo, momento) y el evento `ReservationStatusChanged`. `Reservation.Create` registra la fila inicial (`null → Pending`). Después de guardar, el evento se convierte en un correo para la contraparte de quien actuó (RF-NEG-07); si actúa `System`, a los dos.
+`Reservation.TransitionTo` agrega, además del cambio de `Status`, una fila a `ReservationStatusHistory` (desde, hacia, actor, usuario, motivo, momento) y el evento `ReservationStatusChanged`. `Reservation.Create` registra la fila inicial (`null → Pending`). Después de guardar, el evento se publica en el motor de notificaciones (`INotificationPublisher`, RF-NOT-03): la contraparte de quien actuó recibe la notificación en su bandeja y, si no desactivó el correo, también por correo (RF-NEG-07); si actúa `System`, la reciben los dos. Es un efecto secundario: si falla, la transición ya quedó guardada.
 
 ## Transición explícitamente prohibida (RF-NEG-04)
 
