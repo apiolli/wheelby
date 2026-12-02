@@ -34,6 +34,11 @@ public static class WheelbyErrorCodes
     public const string ReservationDocumentDuplicate = "reservation.document-duplicate";
     public const string ReservationDocumentLimit = "reservation.document-limit";
 
+    // API externa de tasas de cambio (RD-08, RD-10): la conversión no se puede hacer por la
+    // configuración de la clave. Se rechaza con 503; un servicio caído, en cambio, no rechaza.
+    public const string ExchangeRateMissingKey = "exchange-rate.missing-key";
+    public const string ExchangeRateRejectedKey = "exchange-rate.rejected-key";
+
     // Reseñas
     public const string ReviewNotAllowed = "review.not-allowed";
     public const string ReviewInvalidData = "review.invalid-data";
