@@ -1,4 +1,5 @@
 using FluentValidation;
+using Wheelby.Domain.Locations;
 using Wheelby.Domain.Vehicles;
 
 namespace Wheelby.Application.Features.PublishVehicle;
@@ -31,8 +32,12 @@ internal sealed class PublishVehicleCommandValidator : AbstractValidator<Publish
         RuleFor(x => x.Type).IsInEnum().When(x => x.Type is not null)
             .WithMessage("El tipo debe ser Car, Motorcycle, Bicycle, Scooter u Other.");
 
-        RuleFor(x => x.City).MaximumLength(Vehicle.CityMaxLength)
-            .WithMessage($"La ciudad no puede exceder los {Vehicle.CityMaxLength} caracteres.");
+        // RF-CAT-03: obligatoria y un municipio del catálogo (sin tildes ni mayúsculas, o un alias).
+        RuleFor(x => x.City)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("La ciudad es obligatoria.")
+            .Must(c => DominicanMunicipalities.TryResolve(c, out _))
+            .WithMessage("La ciudad debe ser un municipio de la República Dominicana.");
 
         RuleFor(x => x.Description).MaximumLength(Vehicle.DescriptionMaxLength)
             .WithMessage($"La descripción no puede exceder los {Vehicle.DescriptionMaxLength} caracteres.");

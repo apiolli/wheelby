@@ -5,6 +5,7 @@ using SharedKernel.Exceptions;
 using Wheelby.Application.Abstractions;
 using Wheelby.Application.Common;
 using Wheelby.Domain.Errors;
+using Wheelby.Domain.Locations;
 using Wheelby.Domain.Vehicles;
 
 namespace Wheelby.Application.Features.UpdateVehicle;
@@ -24,9 +25,15 @@ internal sealed class UpdateVehicleCommandHandler(
         if (plate != vehicle.Plate && await vehicles.PlateExistsAsync(plate, vehicle.Id, cancellationToken))
             throw new ConflictException("Ya existe un vehículo con esa placa.", WheelbyErrorCodes.VehiclePlateTaken);
 
+        // RF-CAT-03: se guarda el nombre oficial del municipio. El validador ya exige uno del catálogo;
+        // si el handler se usa sin validador (pruebas), lo que no resuelve pasa tal cual.
+        var city = DominicanMunicipalities.TryResolve(command.City, out var municipality)
+            ? municipality.Name
+            : command.City;
+
         vehicle.Update(
             command.Brand, command.Model, command.Year, command.Plate, command.PricePerDay,
-            command.Type, command.City, command.Description, clock.UtcNow);
+            command.Type, city, command.Description, clock.UtcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Unit.Value;

@@ -6,6 +6,7 @@ using Wheelby.Application.Abstractions;
 using Wheelby.Application.Common;
 using Wheelby.Application.DTOs;
 using Wheelby.Domain.Errors;
+using Wheelby.Domain.Locations;
 
 namespace Wheelby.Application.Features.SearchAvailableVehicles;
 
@@ -26,7 +27,10 @@ internal sealed class SearchAvailableVehiclesQueryHandler(
             query.From,
             query.To,
             currentUser.Id,
-            string.IsNullOrWhiteSpace(query.City) ? null : query.City.Trim(),
+            // RF-CAT-04: se busca por el nombre oficial ("santiago" → Santiago de los Caballeros).
+            DominicanMunicipalities.TryResolve(query.City, out var municipality)
+                ? municipality.Name
+                : string.IsNullOrWhiteSpace(query.City) ? null : query.City.Trim(),
             query.Type,
             query.Page,
             query.PageSize,
