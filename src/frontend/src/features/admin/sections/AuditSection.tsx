@@ -3,8 +3,12 @@ import { m } from "motion/react";
 import { ChevronRight, Lock, RefreshCw, ScrollText } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { cn } from "cn";
+import { toast } from "sonner";
+
+import { useEffect, useState } from "react";
 
 import { listAuditEntries } from "@/api/admin.api";
+import { toApiError } from "@/api/errors";
 import { SectionError } from "@/components/custom/ErrorStates";
 import Pagination from "@/components/custom/Pagination";
 import { FadeIn, TableSkeleton } from "@/components/custom/Skeletons";
@@ -15,7 +19,10 @@ import { useNow } from "@/hooks/useNow";
 import {
   actionMeta,
   AUDIT_FILTER_PARAMS,
+  documentName,
+  ENTITY_SHORT_LABEL,
   entityName,
+  shortRef,
   isSystemActor,
   formatAgo,
   summarize,
@@ -24,7 +31,7 @@ import {
 import { STAGGER_ITEM, STAGGER_LIST } from "@/lib/motion";
 import { queryKeys } from "@/lib/query-keys";
 import { parseAuditParams } from "@/lib/schemas";
-import type { AuditEntry } from "@/types/types";
+import type { AuditEntry, AuditFilters, AuditPage } from "@/types/types";
 import AdminHeading from "../components/AdminHeading";
 import {
   AuditActionIcon,
@@ -32,7 +39,10 @@ import {
   AuditEntity,
   AuditWhen,
 } from "../components/AuditParts";
-import { useUserLookup } from "../hooks/useAllUsers";
+import AuditFilterBar, {
+  type AuditFieldErrors,
+} from "../components/AuditFilterBar";
+import { useAllUsers, useUserLookup } from "../hooks/useAllUsers";
 
 const PAGE_SIZE = 20;
 
@@ -41,7 +51,8 @@ const PAGE_SIZE = 20;
 // sondeo: se refresca con "Actualizar" o al volver a la pestaña.
 export default function AuditSection() {
   const [params, setParams] = useSearchParams();
-  const { filters, page } = parseAuditParams(params);
+  const { filters, page, invalid } = parseAuditParams(params);
+  const users = useAllUsers();
   const lookup = useUserLookup();
   const now = useNow(30_000);
 
@@ -50,7 +61,43 @@ export default function AuditSection() {
     queryFn: () => listAuditEntries(filters, page, PAGE_SIZE),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
+    // Un 400 no mejora reintentando: se muestra junto a su filtro.
+    retry: false,
   });
+
+  // Un valor inválido de la URL se descarta (no llega a la API) y se avisa.
+  const invalidKeys = invalid.map((i) => i.key).join(",");
+  const invalidLabels = invalid.map((i) => i.label).join(", ");
+  useEffect(() => {
+    if (!invalidKeys) return;
+    // Con id: un solo aviso aunque el efecto se repita.
+    toast(
+      `Quitamos ${invalidLabels} del filtro: el valor de la dirección no es válido.`,
+      { id: "audit-invalid-params", duration: 2400 },
+    );
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const key of invalidKeys.split(",")) next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [invalidKeys, invalidLabels, setParams]);
+
+  // Un 400 deja a la vista la última tabla buena, con el error junto al filtro que lo causó.
+  const apiError = audit.isError ? toApiError(audit.error) : null;
+  const badRequest = apiError?.status === 400;
+  const [lastGood, setLastGood] = useState<AuditPage | undefined>(undefined);
+  if (audit.data && !audit.isPlaceholderData && audit.data !== lastGood)
+    setLastGood(audit.data);
+  const data = audit.data ?? (badRequest ? lastGood : undefined);
+  const fieldErrors: AuditFieldErrors = badRequest ? apiError!.fields : {};
+
+  // Chip de la entidad: el nombre resuelto o una referencia corta.
+  const entityChip = filters.entityId
+    ? entityChipLabel(filters, data?.items, lookup)
+    : undefined;
 
   const filtered = AUDIT_FILTER_PARAMS.some((key) => params.has(key));
   const clearFilters = () => {
@@ -66,7 +113,7 @@ export default function AuditSection() {
     return `?${next}`;
   };
 
-  const items = audit.data?.items ?? [];
+  const items = data?.items ?? [];
 
   return (
     <>
@@ -105,15 +152,21 @@ export default function AuditSection() {
         <Badge variant="muted">
           <Lock /> Solo lectura
         </Badge>
-        {audit.data && (
+        {data && (
           <span className="text-[13px] text-muted-foreground">
-            {audit.data.totalItems}{" "}
-            {audit.data.totalItems === 1 ? "registro" : "registros"}
+            {data.totalItems} {data.totalItems === 1 ? "registro" : "registros"}
           </span>
         )}
       </div>
 
-      {audit.isError && !audit.data ? (
+      <AuditFilterBar
+        filters={filters}
+        users={users.data}
+        entityChip={entityChip}
+        errors={fieldErrors}
+      />
+
+      {audit.isError && !data ? (
         <SectionError
           error={audit.error}
           onRetry={() => audit.refetch()}
@@ -121,7 +174,7 @@ export default function AuditSection() {
         />
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border-soft bg-background">
-          {audit.isPending ? (
+          {!data ? (
             <TableSkeleton rows={6} columns={5} />
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center px-6 py-14 text-center">
@@ -170,15 +223,33 @@ export default function AuditSection() {
           )}
         </div>
       )}
-      {audit.data && (
+      {data && (
         <Pagination
-          page={audit.data.page}
-          totalPages={audit.data.totalPages}
+          page={data.page}
+          totalPages={data.totalPages}
           className="mt-6"
         />
       )}
     </>
   );
+}
+
+// "Usuario: Ana Pérez", "Documento: contrato.pdf" o, si no se puede resolver, "Solicitud · 3f2a…".
+function entityChipLabel(
+  filters: AuditFilters,
+  items: AuditEntry[] | undefined,
+  lookup: UserLookup,
+) {
+  const id = filters.entityId!;
+  const type = filters.entityType;
+  const name =
+    type === "User"
+      ? lookup(id)?.fullName
+      : type === "Document"
+        ? documentName(items, id)
+        : undefined;
+  const label = type ? ENTITY_SHORT_LABEL[type] : "Entidad";
+  return name ? `${label}: ${name}` : `${label} · ${shortRef(id)}`;
 }
 
 interface ListProps {

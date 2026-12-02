@@ -160,7 +160,7 @@ export const FIELD_LABEL: Record<string, string> = {
 // Una clave desconocida se muestra con su nombre crudo.
 export const fieldLabel = (key: string) => FIELD_LABEL[key] ?? key;
 
-const SYSTEM_ACTOR_ID = "00000000-0000-0000-0000-000000000000";
+export const SYSTEM_ACTOR_ID = "00000000-0000-0000-0000-000000000000";
 
 export const isSystemActor = (entry: Pick<AuditEntry, "actorId">) =>
   entry.actorId === SYSTEM_ACTOR_ID;
