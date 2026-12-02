@@ -77,6 +77,10 @@ export const errorCode = (error: unknown) => toApiError(error).code;
 export const ERROR_CODES = {
   overlap: "vehicle.overlap",
   ownVehicle: "reservation.own-vehicle",
+  // T4: reservar sin la cuenta verificada (403).
+  accountNotVerified: "reservation.account-not-verified",
+  // T4: aprobar con un adjunto que el usuario eliminó (409).
+  attachmentMissing: "permission.attachment-missing",
   vehicleInactive: "vehicle.inactive",
   vehicleNotFound: "vehicle.not-found",
   reservationNotFound: "reservation.not-found",
