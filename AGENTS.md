@@ -173,7 +173,7 @@ docker build --target test .                  # sin instalar .NET
 cd src/backend && dotnet test                 # con el SDK de .NET 10
 ```
 
-Estado actual: **401 pruebas** en verde (Documents 44, Notifications 66, Permissions 96, Wheelby 195) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
+Estado actual: **509 pruebas** en verde (AccessControl 17, Audit 74, Documents 48, Notifications 66, Permissions 100, Wheelby 204) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
 
 Convenciones de las pruebas:
 
@@ -203,6 +203,7 @@ Después de `practica-4` entraron a `main` (ninguna práctica lo evaluó todaví
 
 - el frontend completo sobre la API real;
 - las prioridades 1 a 4 de `docs/wheelby/pendientes-backend.md`: detalle de reserva y vehículo, `GET /vehicles/mine`, disponibilidad, precio congelado, códigos de error estables, enums como texto, historial de estados, correos por transición (RF-NEG-07), documentos de la reserva (RF-NEG-10), editar y desactivar vehículos, tipo, ciudad y descripción, fotos, expiración de solicitudes con actor `System`, restricción `EXCLUDE` y reseñas.
+- la limpieza de la caché de TanStack Query al cambiar de sesión (T2, ajustes de diciembre);
 
 ---
 
@@ -244,6 +245,8 @@ Ordenados por prioridad sugerida.
   EF Core 10 rechaza `Migrate()` por cambios pendientes en el modelo y la API no arranca. Verifica con
   `dotnet ef migrations has-pending-model-changes` en cada módulo tocado. Al agregar un `.csproj` de producción,
   agrega su línea `COPY` en el `Dockerfile`.
+- **La caché de TanStack Query no sabe de usuarios.** Se vacía en `signIn` (si cambia el usuario, antes de `set`), en `logout` y en `expire` con `resetSessionCache()` (`lib/query-client.ts`). Una clave nueva con datos de la cuenta no necesita llevar el id del usuario, pero sí depende de esa limpieza.
+- **Borrar `wheelby.token` de `localStorage` no cierra la sesión.** `lib/token.ts` guarda una copia en memoria y `getToken()` la usa si falta la de `localStorage`, así que las peticiones siguen autenticadas. Para provocar un 401 en una prueba manual, pon un token inválido en `localStorage` (`localStorage.setItem("wheelby.token", "x.y.z")`).
 
 ---
 
