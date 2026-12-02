@@ -3,14 +3,6 @@ import { z } from "zod";
 import { vehicleSchema } from "@/lib/schemas";
 import type { Vehicle, VehicleType } from "@/types/types";
 
-export const VEHICLE_TYPES: { value: VehicleType; label: string }[] = [
-  { value: "Car", label: "Auto" },
-  { value: "Motorcycle", label: "Moto" },
-  { value: "Bicycle", label: "Bicicleta" },
-  { value: "Scooter", label: "Scooter" },
-  { value: "Other", label: "Otro" },
-];
-
 export const CITY_MAX = 80;
 export const DESCRIPTION_MAX = 1000;
 

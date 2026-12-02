@@ -17,6 +17,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import VehicleCard from "@/features/marketplace/catalog/components/VehicleCard";
 import { features } from "@/lib/features";
 import { queryKeys } from "@/lib/query-keys";
+import { VEHICLE_TYPE_LABEL, VEHICLE_TYPES } from "@/lib/labels";
 import { fieldErrors } from "@/lib/schemas";
 import { showToast, useSession } from "@/stores/session.store";
 import type { Vehicle } from "@/types/types";
@@ -26,7 +27,6 @@ import {
   CITY_MAX,
   DESCRIPTION_MAX,
   EMPTY_VEHICLE,
-  VEHICLE_TYPES,
   valuesFrom,
   vehicleFormSchema,
   type VehicleFormValues,
@@ -386,15 +386,15 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
                     aria-label="Tipo de vehículo"
                     className="flex flex-wrap gap-2"
                   >
-                    {VEHICLE_TYPES.map((t) => {
-                      const checked = values.type === t.value;
+                    {VEHICLE_TYPES.map((type) => {
+                      const checked = values.type === type;
                       return (
                         <button
-                          key={t.value}
+                          key={type}
                           type="button"
                           role="radio"
                           aria-checked={checked}
-                          onClick={() => set("type")(t.value)}
+                          onClick={() => set("type")(type)}
                           className={cn(
                             "h-10 rounded-full border px-4 text-[14px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             checked
@@ -402,7 +402,7 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
                               : "border-border hover:border-foreground",
                           )}
                         >
-                          {t.label}
+                          {VEHICLE_TYPE_LABEL[type]}
                         </button>
                       );
                     })}
