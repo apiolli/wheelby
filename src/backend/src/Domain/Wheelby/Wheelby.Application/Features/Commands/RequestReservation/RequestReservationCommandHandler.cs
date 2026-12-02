@@ -1,9 +1,11 @@
 using AccessControl.Contracts;
 using MediatR;
+using Permissions.Contracts;
 using Shared.Application.Abstractions;
 using SharedKernel.Exceptions;
 using Wheelby.Domain.Errors;
 using Wheelby.Application.Abstractions;
+using Wheelby.Contracts;
 using Wheelby.Domain.Reservations;
 using Wheelby.Domain.Vehicles;
 
@@ -14,7 +16,9 @@ internal sealed class RequestReservationCommandHandler(
     IReservationRepository reservations,
     IWheelbyUnitOfWork unitOfWork,
     ICurrentUser currentUser,
-    IClock clock) : IRequestHandler<RequestReservationCommand, Guid>
+    IClock clock,
+    // RF-VER-05: reservar exige la cuenta verificada (wheelby.reserve-vehicle).
+    IPermissionChecker permissionChecker) : IRequestHandler<RequestReservationCommand, Guid>
 {
     public async Task<Guid> Handle(
         RequestReservationCommand command,
@@ -22,6 +26,11 @@ internal sealed class RequestReservationCommandHandler(
     {
         var vehicle = await vehicles.GetByIdAsync(command.VehicleId, cancellationToken)
             ?? throw new NotFoundException("El vehículo no existe.", WheelbyErrorCodes.VehicleNotFound);
+
+        // RF-VER-05: después del 404 y antes de cualquier otra regla.
+        if (!await permissionChecker.HasPermissionAsync(currentUser.Id, WheelbyPermissionCodes.ReserveVehicle, cancellationToken))
+            throw new ForbiddenException(
+                "Verifica tu cuenta para reservar.", WheelbyErrorCodes.ReservationAccountNotVerified);
 
         // No se puede reservar el propio vehículo.
         if (vehicle.OwnerId == currentUser.Id)

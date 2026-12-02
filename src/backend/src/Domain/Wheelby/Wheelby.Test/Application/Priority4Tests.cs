@@ -89,7 +89,7 @@ public class Priority4Tests
         Assert.False(v.IsActive);
 
         var request = new RequestReservationCommandHandler(repo, reservas, new WheelbyRecordingUnitOfWork(),
-            new MutableCurrentUser(Guid.NewGuid()), new FixedClock(Ahora));
+            new MutableCurrentUser(Guid.NewGuid()), new FixedClock(Ahora), new AllowAllPermissionChecker());
         var inactivo = await Assert.ThrowsAsync<ConflictException>(() =>
             request.Handle(new RequestReservationCommand(v.Id, Inicio, Fin), CancellationToken.None));
         Assert.Equal(WheelbyErrorCodes.VehicleInactive, inactivo.Code);

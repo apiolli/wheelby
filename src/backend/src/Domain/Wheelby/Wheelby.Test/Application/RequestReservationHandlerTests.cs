@@ -26,7 +26,7 @@ public class RequestReservationHandlerTests
         currentUser = new MutableCurrentUser(Guid.NewGuid(), "Standard");
         var clock = new FixedClock(Ahora);
         return new RequestReservationCommandHandler(
-            vehicles, reservations, unitOfWork, currentUser, clock);
+            vehicles, reservations, unitOfWork, currentUser, clock, new AllowAllPermissionChecker());
     }
 
     [Fact]
