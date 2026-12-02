@@ -4,7 +4,11 @@ Interfaz web de Wheelby. Implementa el diseño de `apiolli/wheelby-design` sobre
 
 ## Arranque
 
-Requisitos: Node `^20.19.0 || >=22.12.0` y la API corriendo (`docker compose up --build` desde la raíz del repositorio).
+Hay dos formas. En las dos la app queda en `http://localhost:5173`, el origen que la API ya permite por CORS.
+
+**Con Docker (lo que sigue el README principal).** Desde la raíz del repositorio, `docker compose up --build` levanta también el servicio `web`: compila la app con Node (`Dockerfile`, etapa 1) y la sirve con nginx (etapa 2, `nginx.conf`), que devuelve `index.html` para cualquier ruta, así que recargar en `/vehiculos/<id>` funciona. La URL de la API se fija al construir con `VITE_API_URL` (por defecto `http://localhost:8080`); el `.env` de esta carpeta nunca entra en la imagen (`.dockerignore`).
+
+**En modo desarrollo, sin Docker.** Requiere Node `^20.19.0 || >=22.12.0` y la API corriendo. Si el servicio `web` está levantado, detenlo antes (`docker compose stop web`) para liberar el puerto 5173.
 
 ```bash
 npm install
@@ -13,7 +17,7 @@ npm run build    # typecheck + build de producción
 npm run lint
 ```
 
-La URL de la API se configura con `VITE_API_URL` (ver `.env.example`; por defecto `http://localhost:8080`). La API ya permite CORS desde `http://localhost:5173`.
+La URL de la API se configura con `VITE_API_URL` (ver `.env.example`; por defecto `http://localhost:8080`).
 
 **Activación de cuentas:** el enlace del correo debe abrir la página del frontend. En el `.env` de la raíz, usa `App__ActivationUrl=http://localhost:5173/auth/activar`. La página llama a `POST /auth/activate` y lleva al login.
 
@@ -37,9 +41,9 @@ Todo lo que se ve vive en la ruta o en su query string, así se puede enlazar, r
 | `/auth/login`, `/auth/registro`, `/auth/recuperar` | Acceso | `?redirect=` (vuelta tras iniciar sesión) |
 | `/auth/activar` | Activación desde el correo | `?userId=&token=` |
 | `/terminos`, `/privacidad` | Textos legales (con o sin sesión) | — |
-| `/` | Catálogo de vehículos libres (solo rol Estándar) | `?desde=&hasta=&moneda=DOP\|USD\|EUR&pagina=` |
-| `/buscar` | Resultados de la búsqueda por fechas y moneda (solo Estándar) | `?desde=&hasta=&moneda=` |
-| `/vehiculos/:id` | Ficha del vehículo: fotos, disponibilidad, precio y reseñas (solo Estándar) | `?desde=&hasta=&moneda=` |
+| `/` | Catálogo de vehículos libres (solo rol Estándar) | `?desde=&hasta=&moneda=DOP\|USD\|EUR&tipo=&ciudad=&pagina=` |
+| `/buscar` | Resultados de la búsqueda por fechas, moneda, tipo y ciudad (solo Estándar) | `?desde=&hasta=&moneda=&tipo=auto\|moto\|bicicleta\|scooter\|otro&ciudad=` |
+| `/vehiculos/:id` | Ficha del vehículo: fotos, tipo, ciudad, descripción, disponibilidad, precio y reseñas (solo Estándar) | `?desde=&hasta=&moneda=` |
 | `/reservar/:vehiculoId` | Revisar y enviar la solicitud de reserva (solo Estándar) | `?desde=&hasta=&moneda=` |
 | `/reservas/:id` | Detalle de una reserva: línea de tiempo, acciones, documentos y reseñas (las dos partes y el Administrador) | — |
 | `/anfitrion/vehiculos` | Mis vehículos (anfitrión verificado) | `?pagina=` |
@@ -140,8 +144,8 @@ src/
 
 El prototipo usa datos simulados. Donde la API no tiene la función, se adaptó o se quitó en lugar de inventarla:
 
-- **Búsqueda:** la API busca por fechas (y convierte precios), no por ciudad ni tipo. La barra tiene Recogida, Devolución y Moneda, sin filtros de ciudad o tipo.
-- **Datos del vehículo:** el anfitrión puede cargar tipo, ciudad, descripción y hasta 10 fotos (`src/lib/features.ts`). El catálogo y la ficha muestran las fotos (la ilustración de marca si no hay ninguna); el tipo, la ciudad y la descripción solo se editan en el formulario del anfitrión.
+- **Ciudad:** la API filtra por coincidencia **exacta**, sin distinguir mayúsculas: "santiago" encuentra "Santiago", pero no "Santiago de los Caballeros", y "Bávaro" no encuentra "Bavaro". Tampoco hay un endpoint que liste las ciudades, así que las sugerencias del filtro son las ciudades de los resultados ya cargados sin filtro de ciudad, y el campo recuerda escribirla tal como la publicó el anfitrión.
+- **Datos del vehículo:** el anfitrión carga tipo, ciudad, descripción y hasta 10 fotos (`src/lib/features.ts`). Las tarjetas muestran el tipo y la ciudad; la ficha, además, la descripción. Las reservas no muestran el tipo: la API de reservas no lo devuelve.
 - **Calificación:** la API no tiene una calificación del vehículo. La ficha muestra las reseñas de reservas completadas y su promedio, calculado en el cliente; las tarjetas del catálogo no llevan calificación.
 - **Favoritos:** no existen en la API; se quitaron.
 - **Anfitrión:** es el permiso `wheelby.publish-vehicle`, que se pide y aprueba desde Gestión de permisos. No hay documentos adjuntos a la solicitud.
