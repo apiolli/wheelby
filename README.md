@@ -560,14 +560,14 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **509 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401), la Asignación 4 agregó 99 con dos proyectos nuevos (ver abajo) y el rechazo controlado de la API externa sin clave agregó 9 (`ExchangeRateKeyRejectionTests`):
+Son **517 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401), la Asignación 4 agregó 99 con dos proyectos nuevos (ver abajo), el rechazo controlado de la API externa sin clave agregó 9 (`ExchangeRateKeyRejectionTests`) y eliminar notificaciones leídas agregó 8 (`DeleteNotificationsHandlerTests` y `DeleteNotificationRouteTests`):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
 | `AccessControl.Test` | `src/backend/src/Core/AccessControl/AccessControl.Test/` | 17 | `Failed: 0, Passed: 17` |
 | `Audit.Test` | `src/backend/src/Core/Audit/Audit.Test/` | 74 | `Failed: 0, Passed: 74` |
 | `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 48 | `Failed: 0, Passed: 48` |
-| `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 66 | `Failed: 0, Passed: 66` |
+| `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 74 | `Failed: 0, Passed: 74` |
 | `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 100 | `Failed: 0, Passed: 100` |
 | `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 204 | `Failed: 0, Passed: 204` |
 
@@ -602,9 +602,12 @@ Abreviaturas: **N** = `Notifications.Test`, **P** = `Permissions.Test`, **W** = 
 | RF-NOT-03 (W) | Una prueba por fila de la tabla de transiciones; quien actúa no recibe el aviso; `/reject` marca el evento como rechazo y `/cancel` no; el handler ya no depende de `IEmailQueue` |
 | RF-NOT-04 a 07 (N) | Bandeja propia, filtros `read` y `unreadCount`; marcar como leída idempotente y 404 para la de otro; preferencia por defecto, cambio y efecto sobre el correo; los correos de cuenta ignoran la preferencia; notificación y correo enlazados por `EmailId` |
 | RF-NOT-08 a 12 (N) | La operación no llama al servidor de correo; reintentos hasta 5 y `Failed`; un `Failed` no se reintenta; un fallo no corta la pasada; dos pasadas no duplican; cada correo en su transacción; la cola del Administrador no expone el cuerpo; rutas con su política |
+| RF-NOT-14 (N) | Eliminar una leída la borra; una no leída da 409 `notification.unread` y sigue; una ajena o inexistente da 404 y la ajena sigue; "eliminar leídas" borra solo las leídas del usuario (2 de 4) y devuelve 0 si no hay; el correo encolado de la notificación borrada sigue; las dos rutas `DELETE` existen, exigen sesión y `{id}` lleva `:guid` |
 | RF-REP-01 a 05 (P y W) | Agrupación por mes y estado, y por vehículo; varios registros dan una sola fila; el Estándar solo ve lo suyo y el Administrador todo; dos rangos dan resultados distintos; `to` es exclusivo; rango inválido da 400 por campo; excluye `Pending` y `Cancelled` y usa el monto congelado |
 
 **Pruebas previas adaptadas** (única excepción permitida): en `Wheelby.Test/Application/Priority3Tests.cs`, `El_handler_encola_el_correo_del_anfitrion_al_solicitar` y `Si_la_cola_falla_el_handler_no_propaga_la_excepcion` comprobaban que el aviso de reserva usaba `IEmailQueue`; ahora comprueban `INotificationPublisher`. Ninguna otra prueba previa cambió.
+
+**Prueba previa editada en los ajustes de diciembre (T5, autorizada por el estudiante):** `Notifications.Test/Infrastructure/NotificationEndpointRouteTests.cs`, `RF_NOT_04_rutas_de_notificaciones_exigen_sesion`, exige la lista exacta de rutas de `/notifications`; se le agregaron `DELETE /notifications/read` y `DELETE /notifications/{id:guid}`, sin cambiar ninguna aserción.
 
 ### Pruebas de la Asignación 3 (auditoría)
 
@@ -865,6 +868,8 @@ Los **correos de cuenta** (activación, reenvío, recuperación y restablecimien
 |---|---|---|---|
 | `GET /notifications?read=&page=1&pageSize=20` | Sí (los dos roles) | — | 200 `{ items, page, pageSize, totalItems, totalPages, hasPreviousPage, hasNextPage, unreadCount }`. Cada item: `id`, `recipientId`, `type`, `title`, `message`, `referenceId`, `isRead`, `readAt`, `createdAt`, `emailSent` |
 | `POST /notifications/{id}/read` | Sí | — | 204; 404 `notification.not-found` si no es suya o no existe |
+| `DELETE /notifications/{id}` | Sí | — | 204 (borrado físico); 404 `notification.not-found` si no es suya o no existe; 409 `notification.unread` si no está leída |
+| `DELETE /notifications/read` | Sí | — | 200 `{ "deleted": n }`: borra **solo las leídas** del usuario de la sesión (0 si no había) |
 | `GET /notifications/preferences` | Sí | — | 200 `{ "emailEnabled": true }` |
 | `PUT /notifications/preferences` | Sí | `{ "emailEnabled": false }` | 204 |
 | `GET /admin/notifications/emails?status=&page=1&pageSize=20` | `Administrator` | — | 200 paginada, **sin el cuerpo** del correo. `status` = `Pending`, `Sent` o `Failed` |
@@ -948,6 +953,12 @@ ORDER BY n."CreatedAt" DESC;
 2. `POST /notifications/<id de una suya>/read` → **204**. La notificación queda con `isRead = true` y `readAt` con fecha, y `unreadCount` baja en 1. Repetir la llamada → **204** y `readAt` no cambia.
 3. `GET /notifications?read=true` y `GET /notifications?read=false` devuelven solo las leídas y solo las no leídas.
 4. **Marcar la de otro:** toma el `id` de una notificación de Admin A (con su token, `GET /notifications`) y, con el **token de anfitrión**, `POST /notifications/<id de Admin A>/read` → **404** con `code` `notification.not-found`. Con el **token de Admin A**, `GET /notifications?read=false` todavía la muestra sin leer. Un `id` que no existe da la misma respuesta.
+5. **Eliminar leídas (RF-NOT-14).** El borrado es físico, solo de las propias y solo de las leídas; el correo encolado no se toca.
+   1. Marca una como leída con `POST /notifications/<id>/read` → **204**.
+   2. `DELETE /notifications/<id>` → **204**. `GET /notifications` ya no la muestra.
+   3. Con una **no leída**, `DELETE /notifications/<id no leída>` → **409** con `code` `notification.unread`, y sigue en la bandeja. Con la de otro usuario → **404** `notification.not-found`.
+   4. Marca otras como leídas y `DELETE /notifications/read` → **200** `{ "deleted": n }`, con `n` = las leídas que tenías. `GET /notifications?read=true` queda vacío y `unreadCount` no cambia. Otra vez → `{ "deleted": 0 }`.
+   5. El correo de la notificación borrada sigue en la cola. Antes del paso 2, anota su correo con `SELECT "EmailId" FROM notifications."Notifications" WHERE "Id" = '<id>';`; después, `SELECT "Id", "Status" FROM notifications."QueuedEmails" WHERE "Id" = '<EmailId>';` todavía devuelve la fila.
 
 ### 12.5 Desactivar el correo
 

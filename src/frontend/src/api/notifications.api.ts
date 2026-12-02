@@ -35,6 +35,17 @@ export const listNotifications = ({
 export const markNotificationRead = (id: string) =>
   wheelbyApi.post(`/notifications/${id}/read`);
 
+// RF-NOT-14: borrado permanente. 204; 409 notification.unread si no está leída; 404 si no es
+// del usuario. El correo que se envió con ella no se toca.
+export const deleteNotification = (id: string) =>
+  wheelbyApi.delete(`/notifications/${id}`).then(() => undefined);
+
+// Borra todas las leídas del usuario y devuelve cuántas borró (0 si no había).
+export const deleteReadNotifications = () =>
+  wheelbyApi
+    .delete<{ deleted: number }>("/notifications/read")
+    .then((r) => r.data);
+
 export const getNotificationPreferences = () =>
   wheelbyApi
     .get<NotificationPreferences>("/notifications/preferences")

@@ -88,6 +88,8 @@ El texto de `LastError` es el tipo y el mensaje de la excepción, recortados a 5
 |---|---|---|
 | `GET /notifications?read=&page=1&pageSize=20` | Sesión (los dos roles) | 200 `{ items, page, pageSize, totalItems, totalPages, hasPreviousPage, hasNextPage, unreadCount }` |
 | `POST /notifications/{id}/read` | Sesión | 204; 404 `notification.not-found` |
+| `DELETE /notifications/{id}` | Sesión | 204; 404 `notification.not-found`; 409 `notification.unread` (RF-NOT-14, ajustes de diciembre) |
+| `DELETE /notifications/read` | Sesión | 200 `{ "deleted": n }`, solo las leídas propias (RF-NOT-14) |
 | `GET /notifications/preferences` | Sesión | 200 `{ "emailEnabled": true }` |
 | `PUT /notifications/preferences` | Sesión | 204 |
 | `GET /admin/notifications/emails?status=&page=1&pageSize=20` | `RequireAdministrator` | 200 paginada, **sin `body`** |

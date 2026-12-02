@@ -173,7 +173,7 @@ docker build --target test .                  # sin instalar .NET
 cd src/backend && dotnet test                 # con el SDK de .NET 10
 ```
 
-Estado actual: **509 pruebas** en verde (AccessControl 17, Audit 74, Documents 48, Notifications 66, Permissions 100, Wheelby 204) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
+Estado actual: **517 pruebas** en verde (AccessControl 17, Audit 74, Documents 48, Notifications 74, Permissions 100, Wheelby 204) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
 
 Convenciones de las pruebas:
 
@@ -204,6 +204,7 @@ Después de `practica-4` entraron a `main` (ninguna práctica lo evaluó todaví
 - el frontend completo sobre la API real;
 - las prioridades 1 a 4 de `docs/wheelby/pendientes-backend.md`: detalle de reserva y vehículo, `GET /vehicles/mine`, disponibilidad, precio congelado, códigos de error estables, enums como texto, historial de estados, correos por transición (RF-NEG-07), documentos de la reserva (RF-NEG-10), editar y desactivar vehículos, tipo, ciudad y descripción, fotos, expiración de solicitudes con actor `System`, restricción `EXCLUDE` y reseñas.
 - la limpieza de la caché de TanStack Query al cambiar de sesión (T2, ajustes de diciembre);
+- eliminar notificaciones leídas, una o todas (`DELETE /notifications/{id}` y `/notifications/read`, T5);
 
 ---
 
@@ -247,6 +248,9 @@ Ordenados por prioridad sugerida.
   agrega su línea `COPY` en el `Dockerfile`.
 - **La caché de TanStack Query no sabe de usuarios.** Se vacía en `signIn` (si cambia el usuario, antes de `set`), en `logout` y en `expire` con `resetSessionCache()` (`lib/query-client.ts`). Una clave nueva con datos de la cuenta no necesita llevar el id del usuario, pero sí depende de esa limpieza.
 - **Borrar `wheelby.token` de `localStorage` no cierra la sesión.** `lib/token.ts` guarda una copia en memoria y `getToken()` la usa si falta la de `localStorage`, así que las peticiones siguen autenticadas. Para provocar un 401 en una prueba manual, pon un token inválido en `localStorage` (`localStorage.setItem("wheelby.token", "x.y.z")`).
+- **`ExecuteDeleteAsync` y `ExecuteUpdateAsync` no funcionan con EF InMemory.** Si se usan, hace falta un camino alternativo para InMemory o un doble del repositorio; si no, las pruebas no ejecutan el borrado.
+- **Antes de usar un ID de requisito, búscalo en `docs/criterios-*.md` y en las pruebas** (`grep -rn "RF_NOT_12"`). El plan de T5 proponía RF-NOT-12, que ya era "un correo enviado no se vuelve a enviar"; se usó RF-NOT-14.
+- **Las pruebas de rutas comparan la lista exacta del grupo** (por ejemplo `RF_NOT_04_rutas_de_notificaciones_exigen_sesion`). Una ruta nueva en un grupo existente rompe esa prueba previa: hay que pedir permiso para agregarla a la lista antes de empezar.
 
 ---
 
