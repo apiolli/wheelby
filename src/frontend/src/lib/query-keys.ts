@@ -1,4 +1,8 @@
-import type { EmailStatus, ReservationStatus } from "@/types/types";
+import type {
+  AuditFilters,
+  EmailStatus,
+  ReservationStatus,
+} from "@/types/types";
 
 // Claves de TanStack Query, en un solo lugar para invalidar sin errores de tecleo.
 export const queryKeys = {
@@ -54,4 +58,9 @@ export const queryKeys = {
     ["reports", "permission-requests", from, to] as const,
   revenueReport: (from: string, to: string) =>
     ["reports", "vehicle-revenue", from, to] as const,
+  // Auditoría: lista por filtros y página, un registro y el contador de hoy (día UTC).
+  adminAudit: (filters: AuditFilters, page: number) =>
+    ["admin", "audit", filters, page] as const,
+  adminAuditEntry: (id: string) => ["admin", "audit", "detail", id] as const,
+  adminAuditToday: (day: string) => ["admin", "audit", "today", day] as const,
 };

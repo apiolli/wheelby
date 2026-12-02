@@ -244,7 +244,7 @@ export function parseNotificationParams(params: URLSearchParams) {
 // ---------- Rango de los reportes (yyyy-MM-dd, en UTC) ----------
 
 // Un día de calendario real (rechaza 2026-02-31): se comprueba con Date.UTC, sin hora local.
-const utcDaySchema = daySchema.refine((day) => {
+export const utcDaySchema = daySchema.refine((day) => {
   const [y, m, d] = day.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
   return (
@@ -261,3 +261,75 @@ export const reportRangeSchema = z
     path: ["to"],
     message: "La fecha final debe ser igual o posterior a la inicial.",
   });
+
+// ---------- Auditoría: query string de /admin/auditoria ----------
+
+const guidSchema = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+
+// Slugs en español de la URL ↔ entityType de la API.
+export const AUDIT_TYPE_SLUGS = {
+  usuario: "User",
+  solicitud: "PermissionRequest",
+  documento: "Document",
+} as const;
+export type AuditTypeSlug = keyof typeof AUDIT_TYPE_SLUGS;
+
+export const auditTypeSlug = (entityType: string) =>
+  (Object.keys(AUDIT_TYPE_SLUGS) as AuditTypeSlug[]).find(
+    (slug) => AUDIT_TYPE_SLUGS[slug] === entityType,
+  );
+
+const AUDIT_ACTION_MAX = 100;
+
+// Nombre del parámetro → texto del aviso si su valor no sirve.
+const AUDIT_PARAM_LABEL: Record<string, string> = {
+  usuario: "la persona",
+  tipo: "el tipo",
+  entidad: "la entidad",
+  accion: "la acción",
+  registro: "el registro",
+};
+
+// ?usuario=<guid>&tipo=usuario|solicitud|documento&entidad=<guid>&accion=<texto>
+// &desde=yyyy-MM-dd&hasta=yyyy-MM-dd&pagina=N&registro=<guid>
+// Un valor inválido se descarta (y se avisa) en vez de mandarlo a la API. Si desde > hasta, se
+// intercambian. Las fechas inválidas las descarta el selector de rango (useDayRange).
+export function parseAuditParams(params: URLSearchParams) {
+  const invalid: string[] = [];
+  const read = <T>(key: string, schema: z.ZodType<T>) => {
+    const raw = params.get(key);
+    if (raw === null || raw.trim() === "") return undefined;
+    const parsed = schema.safeParse(raw.trim());
+    if (!parsed.success) invalid.push(key);
+    return parsed.success ? parsed.data : undefined;
+  };
+
+  const userId = read("usuario", guidSchema);
+  const type = read("tipo", z.enum(["usuario", "solicitud", "documento"]));
+  const entityId = read("entidad", guidSchema);
+  const action = read("accion", z.string().max(AUDIT_ACTION_MAX));
+  const entryId = read("registro", guidSchema);
+
+  let from = utcDaySchema.safeParse(params.get("desde")).data;
+  let to = utcDaySchema.safeParse(params.get("hasta")).data;
+  // El rango va completo o no va: un extremo suelto no es un rango del selector.
+  if (!from || !to) from = to = undefined;
+  else if (from > to) [from, to] = [to, from];
+
+  return {
+    filters: {
+      userId: userId?.toLowerCase(),
+      entityType: type ? AUDIT_TYPE_SLUGS[type] : undefined,
+      entityId: entityId?.toLowerCase(),
+      action,
+      from,
+      to,
+    },
+    page: pageParam(params),
+    entryId: entryId?.toLowerCase() ?? null,
+    // Parámetros descartados y cómo nombrarlos en el aviso.
+    invalid: invalid.map((key) => ({ key, label: AUDIT_PARAM_LABEL[key] })),
+  };
+}

@@ -1,4 +1,7 @@
 import type {
+  AuditEntry,
+  AuditFilters,
+  AuditPage,
   EmailStatus,
   PagedResult,
   PermissionRequest,
@@ -71,3 +74,30 @@ export const getQueuedEmail = (id: string) =>
   wheelbyApi
     .get<QueuedEmail>(`/admin/notifications/emails/${id}`)
     .then((r) => r.data);
+
+// RF-AUD-07: historial de auditoría, solo lectura. Se mandan solo los filtros con valor.
+// from y to van TAL CUAL: aquí los dos extremos son inclusivos (la API convierte "to" en
+// to + 1 día). No se usa la conversión "hasta + 1 día" de reports.api.ts, que es para /reports,
+// donde "to" es exclusivo.
+export const listAuditEntries = (
+  filters: AuditFilters,
+  page: number,
+  pageSize: number,
+) =>
+  wheelbyApi
+    .get<AuditPage>("/admin/audit", {
+      params: {
+        ...Object.fromEntries(
+          Object.entries(filters).filter(
+            ([, value]) => value !== undefined && value !== "",
+          ),
+        ),
+        page,
+        pageSize,
+      },
+    })
+    .then((r) => r.data);
+
+// 404 (sin code propio) si el registro no existe.
+export const getAuditEntry = (id: string) =>
+  wheelbyApi.get<AuditEntry>(`/admin/audit/${id}`).then((r) => r.data);
