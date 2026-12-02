@@ -292,3 +292,49 @@ export interface VehicleRevenueReport {
   totals: VehicleRevenueReportTotals;
   rows: VehicleRevenueReportRow[];
 }
+
+// ---------- Auditoría (RF-AUD-01 y 07) ----------
+
+export type AuditEntityType = "User" | "PermissionRequest" | "Document";
+
+export type AuditAction =
+  | "permission.request-approved"
+  | "permission.request-rejected"
+  | "document.uploaded"
+  | "document.deleted"
+  | "user.role-changed"
+  | "user.disabled"
+  | "user.enabled"
+  | "user.password-reset"
+  | "user.password-reset-forced"
+  | "user.password-changed";
+
+// GET /admin/audit (cada elemento). occurredAt en UTC. Los valores son objetos JSON (nunca
+// texto) y nunca traen contraseñas, códigos ni tokens. Una acción nueva que el cliente no conozca
+// se muestra con su texto crudo (ver lib/audit.ts).
+export interface AuditEntry {
+  id: string;
+  occurredAt: string;
+  actorId: string;
+  actorEmail: string;
+  // "Standard", "Administrator" o "System".
+  actorRole: string;
+  action: AuditAction | (string & {});
+  entityType: AuditEntityType | (string & {});
+  entityId: string;
+  oldValues: Record<string, unknown>;
+  newValues: Record<string, unknown>;
+}
+
+export type AuditPage = PagedResult<AuditEntry>;
+
+// Filtros de GET /admin/audit, todos opcionales. userId es QUIEN ACTUÓ; lo que le pasó a una
+// entidad se pide con entityType + entityId. from y to: días UTC inclusivos (yyyy-MM-dd).
+export interface AuditFilters {
+  userId?: string;
+  entityType?: AuditEntityType;
+  entityId?: string;
+  action?: string;
+  from?: string;
+  to?: string;
+}

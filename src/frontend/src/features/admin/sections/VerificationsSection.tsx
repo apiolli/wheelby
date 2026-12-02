@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, m } from "motion/react";
 import { CircleAlert, Inbox, KeyRound } from "lucide-react";
+import { Link } from "react-router";
 
 import {
   approveRequest,
@@ -112,6 +113,13 @@ export default function VerificationsSection() {
           </AnimatePresence>
         </ul>
       )}
+      {/* La API solo lista las pendientes: las resueltas están en la auditoría. */}
+      <Link
+        to="/admin/auditoria?tipo=solicitud"
+        className="mt-6 inline-block rounded text-[13.5px] font-semibold text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        Ver solicitudes resueltas en la auditoría
+      </Link>
     </>
   );
 }

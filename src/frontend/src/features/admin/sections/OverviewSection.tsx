@@ -5,6 +5,7 @@ import {
   CalendarClock,
   MailWarning,
   MailX,
+  ScrollText,
   UserCheck,
   UserX,
   type LucideIcon,
@@ -15,8 +16,10 @@ import { cn } from "cn";
 import {
   listAllReservations,
   listPendingRequests,
+  listAuditEntries,
   listQueuedEmails,
 } from "@/api/admin.api";
+import { todayUtcDay } from "@/lib/audit";
 import { firstName } from "@/lib/format";
 import { STAGGER_ITEM, STAGGER_LIST } from "@/lib/motion";
 import { queryKeys } from "@/lib/query-keys";
@@ -47,6 +50,13 @@ export default function OverviewSection() {
   });
 
   // RF-NOT-11: solo el total (pageSize=1 → totalItems).
+  // RF-AUD-07: registros de hoy, en día UTC (desde las 20:00 de RD ya es el día siguiente).
+  const today = todayUtcDay();
+  const auditToday = useQuery({
+    queryKey: queryKeys.adminAuditToday(today),
+    queryFn: () => listAuditEntries({ from: today, to: today }, 1, 1),
+  });
+
   const failedEmails = useQuery({
     queryKey: queryKeys.adminEmailsCount("Failed"),
     queryFn: () => listQueuedEmails("Failed", 1, 1),
@@ -102,6 +112,13 @@ export default function OverviewSection() {
       icon: MailX,
       tone: "destructive",
       to: "/admin/correos?estado=fallido",
+    },
+    {
+      label: "Actividad de hoy (UTC)",
+      value: auditToday.data?.totalItems,
+      icon: ScrollText,
+      tone: "muted",
+      to: `/admin/auditoria?desde=${today}&hasta=${today}`,
     },
   ];
 

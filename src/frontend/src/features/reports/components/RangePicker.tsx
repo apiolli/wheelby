@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CalendarRange } from "lucide-react";
 import { cn } from "cn";
 
@@ -16,24 +16,31 @@ import {
   formatDayRange,
   PRESET_LABEL,
   presetRange,
-  useReportRange,
-  type RangePreset,
+  todayUtc,
+  useDayRange,
+  type RangeConfig,
 } from "../range";
 
-const PRESETS: Exclude<RangePreset, "personalizado">[] = [
-  "este-mes",
-  "mes-pasado",
-  "ultimos-3-meses",
-  "este-anio",
-];
-
-// El calendario no limita el pasado: los reportes miran hacia atrás.
+// El calendario no limita el pasado: los reportes y la auditoría miran hacia atrás.
 const CALENDAR_MIN = "2020-01-01";
 
-// Selector de período compartido por los reportes. Vive en la URL (?desde=&hasta=, "hasta"
-// inclusivo); ver features/reports/range.ts. compact: versión más pequeña para el perfil.
-export default function RangePicker({ compact }: { compact?: boolean }) {
-  const { range, preset, setRange } = useReportRange();
+// Selector de período compartido por los reportes y la auditoría. Vive en la URL (?desde=&hasta=,
+// "hasta" inclusivo); ver features/reports/range.ts.
+// - config: atajos, valor por defecto y si existe "Todo el historial" (REPORT_RANGE, AUDIT_RANGE).
+// - compact: versión más pequeña para el perfil.
+// - note: la nota junto al rango ("Fechas en UTC" por defecto).
+export default function RangePicker({
+  config,
+  compact,
+  note = "Fechas en UTC",
+  label = "Período del reporte",
+}: {
+  config: RangeConfig;
+  compact?: boolean;
+  note?: ReactNode;
+  label?: string;
+}) {
+  const { range, preset, setRange } = useDayRange(config);
   const wide = useMediaQuery("(min-width: 640px)");
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<CalendarRangeValue>({
@@ -55,15 +62,15 @@ export default function RangePicker({ compact }: { compact?: boolean }) {
     <div className={cn("grid", compact ? "gap-2" : "gap-3")}>
       <div
         role="group"
-        aria-label="Período del reporte"
+        aria-label={label}
         className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5 sm:flex-wrap"
       >
-        {PRESETS.map((p) => (
+        {config.presets.map((p) => (
           <button
             key={p}
             type="button"
             aria-pressed={preset === p}
-            onClick={() => setRange(presetRange(p))}
+            onClick={() => setRange(p === "todo" ? null : presetRange(p))}
             className={pill(preset === p)}
           >
             {PRESET_LABEL[p]}
@@ -72,7 +79,7 @@ export default function RangePicker({ compact }: { compact?: boolean }) {
         <Popover
           open={open}
           onOpenChange={(next) => {
-            if (next) setDraft(range);
+            if (next) setDraft(range ?? { from: null, to: null });
             setOpen(next);
           }}
         >
@@ -95,7 +102,12 @@ export default function RangePicker({ compact }: { compact?: boolean }) {
               min={CALENDAR_MIN}
               months={wide ? 2 : 1}
               autoFocus
+              initialDay={todayUtc()}
+              allowSingleDay
             />
+            <p className="mt-3 text-[12.5px] text-muted-foreground">
+              Toca dos veces un día para elegir solo ese día.
+            </p>
             <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4">
               <p
                 className="text-[13.5px] text-muted-foreground"
@@ -121,11 +133,12 @@ export default function RangePicker({ compact }: { compact?: boolean }) {
           </PopoverContent>
         </Popover>
       </div>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-1 text-[13px] text-muted-foreground">
         <span className="font-semibold text-foreground">
-          {formatDayRange(range)}
-        </span>{" "}
-        · Fechas en UTC
+          {range ? formatDayRange(range) : PRESET_LABEL.todo}
+        </span>
+        <span aria-hidden="true">·</span>
+        {note}
       </p>
     </div>
   );

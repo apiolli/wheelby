@@ -3,12 +3,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getPermissionRequestsReport } from "@/api/reports.api";
 import { queryKeys } from "@/lib/query-keys";
 import type { PermissionRequestsReportRow } from "@/types/types";
-import { useReportRange } from "./range";
+import { REPORT_RANGE, toApiRange, useDayRange } from "./range";
 
 // Reporte de solicitudes de permiso (RF-REP-01 y 04): por mes y estado. El Administrador recibe
 // las de todos (scope "all") y el Estándar solo las suyas ("own"): lo decide la API.
 export function usePermissionReport() {
-  const { api } = useReportRange();
+  const { range } = useDayRange(REPORT_RANGE);
+  const api = toApiRange(range);
   return useQuery({
     queryKey: queryKeys.permissionReport(api.from, api.to),
     queryFn: () => getPermissionRequestsReport(api.from, api.to),

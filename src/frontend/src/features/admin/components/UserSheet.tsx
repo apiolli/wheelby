@@ -7,6 +7,7 @@ import {
   UserX,
   type LucideIcon,
 } from "lucide-react";
+import { Link } from "react-router";
 
 import {
   changeRole,
@@ -75,6 +76,22 @@ export default function UserSheet({
                 <dt className="text-muted-foreground">Miembro desde</dt>
                 <dd className="font-semibold">{formatDate(user.createdAt)}</dd>
               </dl>
+
+              {/* Auditoría: lo que le pasó a la cuenta y lo que hizo esta persona. */}
+              <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+                <Link
+                  to={`/admin/auditoria?tipo=usuario&entidad=${user.id}`}
+                  className="rounded text-[13px] font-semibold text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Historial de esta cuenta
+                </Link>
+                <Link
+                  to={`/admin/auditoria?usuario=${user.id}`}
+                  className="rounded text-[13px] font-semibold text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Acciones de esta persona
+                </Link>
+              </div>
 
               <h3 className="mt-8 mb-1 text-[13px] font-bold tracking-wide text-muted-foreground uppercase">
                 Acciones

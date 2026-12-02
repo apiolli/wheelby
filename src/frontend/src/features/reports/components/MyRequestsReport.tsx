@@ -5,6 +5,7 @@ import { Loading, Skeleton } from "@/components/custom/Skeletons";
 import { usePermissionReport } from "../permissions";
 import PermissionMonthBars from "./PermissionMonthBars";
 import PermissionTable from "./PermissionTable";
+import { REPORT_RANGE } from "../range";
 import RangePicker from "./RangePicker";
 import ViewToggle from "./ViewToggle";
 import { useChartView } from "../view";
@@ -26,7 +27,7 @@ export default function MyRequestsReport() {
           Tus solicitudes para ser anfitrión, por mes y estado.
         </p>
       </div>
-      <RangePicker compact />
+      <RangePicker config={REPORT_RANGE} compact />
 
       {!data ? (
         report.isError ? (

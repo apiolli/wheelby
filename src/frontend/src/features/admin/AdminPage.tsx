@@ -22,6 +22,7 @@ import { initial } from "@/lib/format";
 import { ENTER } from "@/lib/motion";
 import { useSession } from "@/stores/session.store";
 import { ADMIN_NAV } from "./nav";
+import AuditSection from "./sections/AuditSection";
 import EmailsSection from "./sections/EmailsSection";
 import OverviewSection from "./sections/OverviewSection";
 import ReportsSection from "./sections/ReportsSection";
@@ -72,12 +73,13 @@ export default function AdminPage() {
               path="documentos"
               element={
                 <div className="rounded-2xl border border-border-soft bg-background p-5 md:p-6">
-                  <DocumentsSection />
+                  <DocumentsSection showAuditLink />
                 </div>
               }
             />
             <Route path="correos" element={<EmailsSection />} />
             <Route path="reportes" element={<ReportsSection />} />
+            <Route path="auditoria" element={<AuditSection />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </m.div>

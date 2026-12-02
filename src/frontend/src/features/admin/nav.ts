@@ -6,6 +6,7 @@ import {
   FileText,
   LayoutDashboard,
   Mail,
+  ScrollText,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +27,7 @@ export const ADMIN_NAV: {
   { to: "/admin/documentos", label: "Documentos", icon: FileText },
   { to: "/admin/correos", label: "Correos", icon: Mail },
   { to: "/admin/reportes", label: "Reportes", icon: BarChart3 },
+  { to: "/admin/auditoria", label: "Auditoría", icon: ScrollText },
   // La bandeja es la misma de los dos roles: vive fuera del panel, en /notificaciones.
   {
     to: "/notificaciones",

@@ -58,6 +58,7 @@ Todo lo que se ve vive en la ruta o en su query string, así se puede enlazar, r
 | `/admin/documentos` | Documentos de todas las cuentas | `?pagina=` |
 | `/admin/correos` | Cola de correos: estado, intentos y último error (sin el cuerpo) | `?estado=pendiente\|enviado\|fallido&pagina=&correo=<id>` |
 | `/admin/reportes` | Reportes de ingresos y de solicitudes de permiso | `?reporte=ingresos\|permisos&desde=&hasta=&vista=tabla` |
+| `/admin/auditoria` | Historial de auditoría, solo lectura | `?usuario=<id>&tipo=usuario\|solicitud\|documento&entidad=<id>&accion=&desde=&hasta=&pagina=&registro=<id>` |
 
 `/perfil/solicitudes`, la ruta anterior de las reservas recibidas, redirige a `/anfitrion/reservas`. Las rutas `/anfitrion/*` exigen el permiso de publicar; sin él muestran un 403. Un parámetro inválido se ignora y se usa su valor por defecto.
 
@@ -85,7 +86,7 @@ A dónde lleva cada tipo (`src/lib/notifications.ts`):
 
 ## Reportes
 
-- **Rango:** `?desde=yyyy-MM-dd&hasta=yyyy-MM-dd`, con atajos Este mes, Mes pasado, Últimos 3 meses, Este año (por defecto) y Personalizado. En la interfaz **`hasta` es inclusivo**; la API recibe `to` **exclusivo**, así que se envía `to = hasta + 1 día`. Un rango inválido vuelve a "Este año" con un aviso.
+- **Rango:** `?desde=yyyy-MM-dd&hasta=yyyy-MM-dd`, con atajos Este mes, Mes pasado, Últimos 3 meses, Este año (por defecto) y Personalizado. En la interfaz **`hasta` es inclusivo**; la API recibe `to` **exclusivo**, así que se envía `to = hasta + 1 día`. Un rango inválido vuelve a "Este año" con un aviso. En Personalizado, tocar dos veces el mismo día elige solo ese día (`desde = hasta`).
 - **Fechas en UTC:** la API agrupa en UTC, y el cliente calcula y formatea en UTC (`Date.UTC` sobre la cadena `yyyy-MM-dd` y `timeZone: "UTC"`), para que en UTC-4 noviembre no se vea como octubre. La pantalla lo indica: "Fechas en UTC".
 - **Qué ve cada rol:** lo decide la API con el token (`scope`); el cliente no filtra datos de otros.
   - Anfitrión, en `/anfitrion/ingresos` (`scope = own`): ingresos, días y reservas de sus vehículos, con enlace a cada uno.
@@ -93,14 +94,29 @@ A dónde lleva cada tipo (`src/lib/notifications.ts`):
   - Administrador, en `/admin/reportes` (`scope = all`): ingresos de todos los vehículos (sin enlace, porque la API le niega `/vehicles`) y solicitudes de permiso con totales por estado.
 - **Gráficos propios**, sin librerías: barras horizontales y una barra segmentada por mes, con el valor en texto en cada barra. "Ver como tabla" (`?vista=tabla`) muestra los mismos números en una tabla. Las solicitudes aprobadas y aplicadas se cuentan juntas como "Aprobadas", igual que en el resto de la interfaz.
 
+## Auditoría
+
+`/admin/auditoria` (solo Administrador, RF-AUD-07 y RF-AUD-01) muestra el historial de `GET /admin/audit`: quién hizo qué, sobre qué y cuándo, con el valor anterior y el nuevo.
+
+- **Solo lectura.** No hay ningún botón de editar, borrar ni **exportar**: la API no lo permite. Tampoco hay sondeo; se refresca con "Actualizar" o al volver a la pestaña.
+- **Quién actuó y qué le pasó.** `?usuario=<id>` (`userId` en la API) es **quien actuó**, como `git log --author`; "Sistema" usa el Guid vacío. Lo que **le pasó** a una cuenta, un documento o una solicitud se pide con `?tipo=…&entidad=<id>`. A esa vista se llega desde el panel de una cuenta ("Historial de esta cuenta" y "Acciones de esta persona"), desde "Historial" en cada fila de Documentos del panel, y desde Verificaciones ("Ver solicitudes resueltas en la auditoría", porque la API de solicitudes solo lista las pendientes).
+- **Días UTC e inclusivos.** `desde` y `hasta` son días UTC y se mandan **tal cual**: los dos extremos entran completos. Es lo contrario de `/reports`, donde se envía `hasta + 1 día`. Desde las 20:00 de República Dominicana ya es el día siguiente en UTC, y la pantalla lo explica junto al rango ("Días en UTC"). La tabla y el detalle muestran la hora local, con la UTC en un Tooltip, y no se agrupan por día local. "Todo el historial" (sin fechas) es el valor por defecto.
+- **Filtros en la URL.** Persona (con búsqueda), tipo, acción (agrupada por tipo), período y entidad, como chips removibles. Un valor inválido de la dirección se descarta con un aviso, `desde > hasta` se intercambian y un 400 se muestra junto a su filtro sin vaciar la tabla.
+- **Detalle** (`?registro=<id>`): toma el registro de la lista o lo pide a la API; un 404 dice "Este registro no existe.". La tabla de antes y después pone primero los campos que cambiaron (el anterior tachado y una flecha "cambió a") y pliega los iguales; "Ver JSON" muestra los dos objetos. Los valores se muestran siempre como texto, nunca como HTML, y el registro nunca trae contraseñas, códigos ni tokens.
+- **Resumen del panel:** la tarjeta "Actividad de hoy (UTC)" cuenta los registros del día UTC actual.
+- **Qué se audita:** solo el Core (cuentas, solicitudes de permiso y documentos). Wheelby (vehículos y reservas) **no se audita**.
+
+Cómo se muestra cada acción, cada campo y cada valor está en un solo lugar: `src/lib/audit.ts`.
+
 ## Estructura
 
 ```
 src/
 ├── api/            # cliente axios, errores (problem+json) y una función por endpoint
 ├── stores/         # sesión y campana abierta (Zustand)
-├── hooks/          # media queries, scroll y conexión
+├── hooks/          # media queries, scroll, conexión y hora actual
 ├── lib/            # schemas (Zod), formatos, transiciones de Motion, claves de Query, textos de estados, tipos de notificación
+│   └── audit.ts    # cómo se muestra la auditoría: acciones, campos, valores y resúmenes
 ├── router/         # rutas y páginas en carga diferida
 ├── components/
 │   ├── ui/         # primitivos (no llevan lógica de negocio)
@@ -113,8 +129,9 @@ src/
     ├── host/          # anfitrión: mis vehículos, reservas recibidas e ingresos
     ├── profile/       # secciones del perfil
     ├── notifications/ # campana, sondeo, bandeja y marcar como leída
-    ├── reports/       # selector de rango, barras, tablas y reportes
+    ├── reports/       # selector de rango (compartido con la auditoría), barras, tablas y reportes
     ├── admin/         # panel de administración (incluye la cola de correos y los reportes)
+    │   └── sections/AuditSection.tsx  # auditoría: filtros, tabla y detalle (components/Audit*.tsx)
     ├── legal/         # términos y privacidad
     └── errors/        # páginas de error
 ```

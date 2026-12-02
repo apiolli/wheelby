@@ -3,10 +3,16 @@ import { isAdmin, useSession } from "@/stores/session.store";
 import DocumentsManager from "../components/DocumentsManager";
 
 // Documentos de la cuenta. El Administrador ve los de todos.
-export default function DocumentsSection() {
+// showAuditLink: solo desde el panel (enlace "Historial" a la auditoría de cada documento).
+export default function DocumentsSection({
+  showAuditLink,
+}: {
+  showAuditLink?: boolean;
+}) {
   const user = useSession((s) => s.user);
   return (
     <DocumentsManager
+      showAuditLink={showAuditLink}
       heading={(upload) => (
         <SectionHeading
           title="Documentos"

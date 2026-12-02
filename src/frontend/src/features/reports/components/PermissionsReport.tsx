@@ -14,6 +14,7 @@ import CountUp from "@/features/admin/components/CountUp";
 import { totalsByStatus, usePermissionReport } from "../permissions";
 import PermissionMonthBars from "./PermissionMonthBars";
 import PermissionTable from "./PermissionTable";
+import { REPORT_RANGE } from "../range";
 import RangePicker from "./RangePicker";
 import TotalCards from "./TotalCards";
 import ViewToggle from "./ViewToggle";
@@ -34,7 +35,7 @@ export default function PermissionsReport() {
 
   return (
     <div className="grid gap-6">
-      <RangePicker />
+      <RangePicker config={REPORT_RANGE} />
       {!data ? (
         report.isError ? (
           <SectionError
