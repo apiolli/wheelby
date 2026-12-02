@@ -73,6 +73,7 @@ Sin sesión → **401**. Con sesión pero sin el rol del grupo → **403**.
 | `forbidden` | 403 | Rol equivocado para el grupo de rutas. |
 | `vehicle.publish-not-allowed` | 403 | Falta el permiso `wheelby.publish-vehicle`. |
 | `reservation.own-vehicle` | 403 | Reservar el propio vehículo. |
+| `reservation.account-not-verified` | 403 | Reservar sin la cuenta verificada (`wheelby.reserve-vehicle`, T4). Va después del 404 del vehículo y antes de las demás reglas. |
 | `reservation.not-host` | 403 | Confirmar, rechazar, iniciar o completar sin ser el dueño. |
 | `reservation.not-participant` | 403 | Cancelar sin ser inquilino ni dueño. |
 | `reservation.transition-not-allowed` | 403 | El actor o la condición de la transición no se cumplen. |

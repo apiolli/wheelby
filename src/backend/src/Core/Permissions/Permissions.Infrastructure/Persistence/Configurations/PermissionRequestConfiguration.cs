@@ -31,6 +31,21 @@ internal sealed class PermissionRequestConfiguration : IEntityTypeConfiguration<
         builder.Property(r => r.ResolvedAt);
         builder.Property(r => r.RejectionReason);
 
+        // RF-VER-01: adjuntos (clave → documento). Tabla propia, sin clave foránea hacia Documents (RD-03).
+        builder.OwnsMany(r => r.Attachments, a =>
+        {
+            a.ToTable("PermissionRequestAttachments");
+            a.WithOwner().HasForeignKey("PermissionRequestId");
+            a.HasKey("PermissionRequestId", nameof(PermissionRequestAttachment.Key));
+            a.Property(x => x.Key).HasMaxLength(PermissionRequestAttachment.KeyMaxLength);
+            a.Property(x => x.DocumentId).IsRequired();
+        });
+        builder.Navigation(r => r.Attachments).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // RF-ANF-01: versión y fecha de los términos aceptados al solicitar.
+        builder.Property(r => r.TermsVersion).HasMaxLength(PermissionRequest.TermsVersionMaxLength);
+        builder.Property(r => r.TermsAcceptedAt);
+
         // Solo puede existir una solicitud pendiente por usuario y código.
         builder.HasIndex(r => new { r.RequesterId, r.PermissionCode })
             .IsUnique()

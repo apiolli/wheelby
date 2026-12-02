@@ -3,6 +3,7 @@ import {
   Bell,
   CalendarDays,
   FileText,
+  IdCard,
   ShieldCheck,
   UserRound,
   type LucideIcon,
@@ -30,6 +31,13 @@ export const PROFILE_SECTIONS: ProfileSection[] = [
     label: "Seguridad",
     description: "Contraseña y sesión",
     icon: ShieldCheck,
+  },
+  {
+    id: "verificacion",
+    label: "Verificación",
+    description: "Cédula y licencia",
+    icon: IdCard,
+    standardOnly: true,
   },
   {
     id: "reservas",

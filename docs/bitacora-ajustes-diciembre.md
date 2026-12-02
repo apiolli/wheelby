@@ -8,8 +8,8 @@ Planes de origen: `docs/ajustes-diciembre/` (T2, T5, T3 y T4). Cada tarea tiene 
 |---|---|---|---|---|---|
 | T2 | Datos de otro usuario en la sesión actual | `fix/cache-por-sesion` | | `cf9ab16` | Fusionada |
 | T5 | Eliminar notificaciones leídas | `feature/eliminar-notificaciones` | | `a616f44` | Fusionada |
-| T3 | Todos los municipios de RD | `feature/municipios` | | | Lista para PR |
-| T4 | Verificación para reservar y política de anfitriones | `feature/verificacion-y-anfitriones` | | | Pendiente |
+| T3 | Todos los municipios de RD | `feature/municipios` | | `601d667` | Fusionada |
+| T4 | Verificación para reservar y política de anfitriones | `feature/verificacion-y-anfitriones` | | | Lista para PR |
 
 ## Decisiones del estudiante
 
@@ -325,17 +325,167 @@ dotnet build -c Release → 0 Warning(s), 0 Error(s)
 ## T4: verificación de cuenta y política de anfitriones
 
 ### Qué le pedí
+Plan: [`docs/ajustes-diciembre/t4-verificacion-y-anfitriones.md`](ajustes-diciembre/t4-verificacion-y-anfitriones.md). Backend y frontend, con una sola migración nueva en Permissions, y sin tocar las máquinas de estados ni el formato de auditoría.
+
+Durante la tarea se le pidieron al estudiante dos decisiones:
+- **Pruebas de integración rotas.** `Wheelby.Test/Infrastructure/PermissionsIntegrationTests.cs` (3 pruebas `RF_NEG_06_integracion_…`) pide `wheelby.publish-vehicle` sin requisitos. Con la política nueva respondía 403 `permission.prerequisite-missing`. El estudiante autorizó editar **solo la preparación**: un `IDocumentAccess` de prueba, la verificación concedida en la base InMemory y la solicitud con matrícula y `AcceptTerms`.
+- **Dónde va `IDocumentAccess`.** El plan lo ponía antes del parámetro opcional `notifier`, pero `PermissionRequestCreatedNotificationTests` y `PermissionRequestResolvedNotificationTests` pasan `notifier` por posición y se habrían roto. El estudiante eligió `IDocumentAccess? documents = null` **al final**. Así ninguna prueba de Permissions se editó, ni siquiera `CreatePermissionRequestHandlerTests`.
+
 ### Qué hizo
 | Commit | Mensaje | Qué cambió |
 |---|---|---|
+| `8263aa1` | `RF-VER-01: agrega adjuntos a las solicitudes` | Contratos (`PermissionAttachmentRequirement` y los miembros por defecto de `IPermissionDefinition`), `PermissionErrorCodes`, `IPermissionCatalog.Find` y `All`, `PermissionRequestAttachment` (owned) y términos en `PermissionRequest`, migración, comando, validador y handler de crear con las comprobaciones 1 y 3 a 8, y el cuerpo HTTP. 9 pruebas RF-VER-01 |
+| `3da8215` | `RF-ANF-01: agrega requisitos y terminos` | Comprobaciones 2 (requisito previo) y 9 (términos), `ReserveVehiclePermissionDefinition`, `PublishVehiclePermissionDefinition` con sus requisitos y `DocumentTypes`. 3 pruebas RF-ANF-01, y la preparación de `PermissionsIntegrationTests` |
+| `41f4c6a` | `RF-VER-02: valida adjuntos al aprobar` | 409 `permission.attachment-missing` antes de `Approve`. 2 pruebas |
+| `d82a569` | `RF-VER-04: expone catalogo y permisos propios` | `GET /permissions/catalog` y `GET /permissions/mine`. `PermissionRequestDTO` con nombre visible, adjuntos y términos, mediante `DescribePermissionRequestsQuery`. Notificaciones con el nombre visible. 5 pruebas |
+| `171607b` | `RF-VER-05: exige verificacion para reservar` | `IPermissionChecker` en `RequestReservationCommandHandler`, con 403 después del 404. 4 pruebas, y el constructor de 2 pruebas previas |
+| `aae64d8` | `RF-VER-01: agrega la verificacion en el perfil` | Tipos, API, `usePermissions`, `DocumentSlot`, `VerificationSection`, la entrada "Verificación" del perfil, `safeReturnPath` y la invalidación de `["permissions"]` |
+| `e3dfe53` | `RF-VER-05: pide verificar antes de reservar` | `VerifyAccountCard` en `ReservePage`, también ante el 403 de la API |
+| `be7c2f9` | `RF-ANF-01: agrega la solicitud de anfitrion` | `HostApplicationSheet`, `host-terms.ts` y `HostSection` abre el formulario en lugar de enviar |
+| `f6bc2d1` | `RF-VER-02: muestra adjuntos al administrador` | Tarjeta con el tipo, los adjuntos ("Ver" o "Eliminado por el usuario"), los términos y el 409 en la tarjeta, y motivos rápidos en `ReasonAction` |
+| `2919c16` | `RF-VER-01: agrega pagina de politicas` | `/politicas` pública con `#reservas` y `#anfitriones`, y el enlace en el pie |
+| `fd24b02` | `RF-VER-01: documenta verificacion y anfitriones` | README §4 (frentes 5 y 6), §9 (SQL), Pruebas y §15 nueva; `docs/wheelby/README.md` y README del frontend |
+| `ac743c1` | `RD-12: actualiza agents tras T4` | `AGENTS.md`: B.1 a B.4, más dos trampas nuevas |
+
 ### Migración
-<el `Up` completo de `PermissionRequestAttachmentsAndTerms`>
+`PermissionRequestAttachmentsAndTerms` (Permissions) solo agrega dos columnas y una tabla. `Down` las quita.
+
+```csharp
+protected override void Up(MigrationBuilder migrationBuilder)
+{
+    migrationBuilder.AddColumn<DateTime>(
+        name: "TermsAcceptedAt",
+        schema: "permissions",
+        table: "PermissionRequests",
+        type: "timestamp with time zone",
+        nullable: true);
+
+    migrationBuilder.AddColumn<string>(
+        name: "TermsVersion",
+        schema: "permissions",
+        table: "PermissionRequests",
+        type: "character varying(50)",
+        maxLength: 50,
+        nullable: true);
+
+    migrationBuilder.CreateTable(
+        name: "PermissionRequestAttachments",
+        schema: "permissions",
+        columns: table => new
+        {
+            Key = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+            PermissionRequestId = table.Column<Guid>(type: "uuid", nullable: false),
+            DocumentId = table.Column<Guid>(type: "uuid", nullable: false)
+        },
+        constraints: table =>
+        {
+            table.PrimaryKey("PK_PermissionRequestAttachments", x => new { x.PermissionRequestId, x.Key });
+            table.ForeignKey(
+                name: "FK_PermissionRequestAttachments_PermissionRequests_PermissionR~",
+                column: x => x.PermissionRequestId,
+                principalSchema: "permissions",
+                principalTable: "PermissionRequests",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Cascade);
+        });
+}
+```
+
+La clave foránea es dentro del mismo esquema, de la tabla de adjuntos a su solicitud. `DocumentId` no tiene clave foránea hacia `documents` (RD-03). Se comprobó con `dotnet ef migrations has-pending-model-changes`: "No changes have been made to the model since the last migration.". Con `docker compose down -v && up --build`, la API aplicó la migración al arrancar.
+
 ### Pruebas existentes editadas
-<archivo, qué constructor y el diff que muestra que no cambió ninguna aserción>
+Ninguna aserción cambió.
+
+- `Wheelby.Test/Application/RequestReservationHandlerTests.cs` (permitida por el plan):
+  ```diff
+  -            vehicles, reservations, unitOfWork, currentUser, clock);
+  +            vehicles, reservations, unitOfWork, currentUser, clock, new AllowAllPermissionChecker());
+  ```
+- `Wheelby.Test/Application/Priority4Tests.cs` (permitida por el plan):
+  ```diff
+  -            new MutableCurrentUser(Guid.NewGuid()), new FixedClock(Ahora));
+  +            new MutableCurrentUser(Guid.NewGuid()), new FixedClock(Ahora), new AllowAllPermissionChecker());
+  ```
+- `Wheelby.Test/Infrastructure/PermissionsIntegrationTests.cs` (autorizada por el estudiante). Las únicas líneas quitadas son las 3 que creaban la solicitud:
+  ```diff
+  -        var requestId = await mediator.Send(new CreatePermissionRequestCommand("wheelby.publish-vehicle"));
+  +        var requestId = await mediator.Send(await SolicitudDeAnfitrionAsync(proveedor, estandarId));
+  ```
+  Lo agregado es solo preparación: dos `using`, el registro de `FakeDocumentAccess` en `ConfigurarIntegracion` y el método `SolicitudDeAnfitrionAsync`, que concede `wheelby.reserve-vehicle` en la base InMemory y arma la solicitud con la matrícula y `AcceptTerms: true`.
+
+`AllowAllPermissionChecker` es un doble nuevo (`TestSupport/`). `FakeDocumentAccess` ya existía en `Priority34Fakes.cs` y se reutilizó.
+
 ### Pruebas nuevas
+Antes eran 537 y ahora son 560: Permissions pasa de 100 a 119 y Wheelby de 224 a 228.
+
+- **`Permissions.Test`:**
+  - `PermissionRequestAttachmentsTests` (9): los `RF_VER_01_…` del plan.
+  - `HostPrerequisitesTests` (3): `RF_ANF_01_…`.
+  - `ApproveWithAttachmentsTests` (2): `RF_VER_02_…`.
+  - `PermissionCatalogReadTests` (5): `RF_VER_03_dto_marca_missing…`, `RF_VER_04_catalogo…`, `RF_VER_04_mine…`, `RF_VER_04_rutas…` y `RF_VER_06_notificacion…`.
+  - Dobles nuevos: `FakeDocumentAccess` y `TestPermissionDefinitions`, con definiciones propias de prueba, no las de Wheelby.
+- **`Wheelby.Test`:**
+  - `ReserveVerificationTests` (4): `RF_VER_05_…`.
+
+```
+Passed!  - Failed: 0, Passed:  17 - AccessControl.Test.dll
+Passed!  - Failed: 0, Passed:  74 - Audit.Test.dll
+Passed!  - Failed: 0, Passed:  48 - Documents.Test.dll
+Passed!  - Failed: 0, Passed:  74 - Notifications.Test.dll
+Passed!  - Failed: 0, Passed: 119 - Permissions.Test.dll
+Passed!  - Failed: 0, Passed: 228 - Wheelby.Test.dll
+dotnet build -c Release → 0 Warning(s), 0 Error(s)
+```
+
 ### Verificación
-<los 12 pasos de la sección 8 del plan, con los códigos y los cuerpos reales>
+Se hizo con `docker compose down -v && docker compose up --build`. Se crearon y activaron Ana, Beto, Carla y un Administrador (promovido por SQL), todos `@example.com`. El flujo de Beto y los errores de la API se probaron por HTTP con un script; el de Ana y el del Administrador, en la interfaz servida por el contenedor `web`.
+
+1. **Ana sin verificar:** en `/reservar/<vehículo de Beto>` aparece "Verifica tu cuenta para reservar" en lugar del formulario. Por HTTP: `POST /reservations` → `403 {"code":"reservation.account-not-verified","detail":"Verifica tu cuenta para reservar."}`.
+2. **Solo la cédula:** en `/perfil/verificacion`, elegida la cédula, "Enviar a revisión" sigue deshabilitado. Por HTTP, con un solo adjunto: `400 {"errors":{"Attachments":["Falta adjuntar: Licencia de conducir vigente."]}}`.
+3. **Envío completo:** la licencia se subió desde su `DocumentSlot` (toast "Subimos licencia-ana.png") y se envió. La sección quedó en "En revisión", con la fecha y los dos archivos.
+4. **Rechazo:** en `/admin/verificaciones` se ve el badge "Verificación de cuenta" y los dos adjuntos con "Ver". "Ver" pidió `GET /documents/<id>/content` → 200 `image/png`; el navegador del agente no muestra blobs, así que no se vio la pestaña. Se rechazó con el motivo rápido "El documento no es legible.". Ana recibió "Solicitud rechazada: Verificación de cuenta | … Motivo: El documento no es legible." y vio la alerta con el motivo y el formulario con sus documentos ya elegidos.
+5. **Aprobación y reserva:** Ana reenvió y el Administrador aprobó (204). En `/reservar/…` ya no aparece la tarjeta, y "Enviar solicitud" creó la reserva (`/reservas/d019ce21…`, "Solicitud enviada").
+6. **Beto sin verificar:** por HTTP, `403 {"code":"permission.prerequisite-missing","detail":"Primero debes completar: Verificación de cuenta."}`. En la interfaz se probó con Carla, que no está verificada: el formulario muestra "Cuenta verificada · Falta", el enlace a `/perfil/verificacion?volver=/perfil/anfitrion` y "Enviar solicitud" deshabilitado dentro de `DisabledHint`.
+7. **Beto verificado:** sin aceptar los términos → `400 {"errors":{"AcceptTerms":["Debes aceptar los términos de anfitrión."]}}`. Con todo → 201; el Administrador aprobó y Beto publicó (201). `GET /permissions/mine` de Beto: `{"codes":["wheelby.publish-vehicle","wheelby.reserve-vehicle"]}`.
+8. **Adjunto eliminado:** Ana envió la solicitud de anfitrión desde el formulario, con los tres requisitos en "Cumplido", y luego borró `matricula-ana.png` en `/perfil/documentos`. Al aprobar, la tarjeta mostró "Un documento adjunto fue eliminado. Rechaza la solicitud.", el adjunto como "Eliminado por el usuario" y "Aceptó los términos anfitrion-2026-12 el 2 dic 2026.". Se rechazó con "La matrícula no está a nombre del solicitante.".
+9. **Documento ajeno:** Ana adjuntó un documento de Beto → `403 {"code":"permission.attachment-not-owner","detail":"Solo puedes adjuntar tus propios documentos."}`.
+10. **Auditoría:** `/admin/auditoria?tipo=solicitud` muestra 5 registros con el formato de siempre: aprobaciones y rechazos, con sus motivos. El intento de aprobación con 409 no dejó registro.
+11. **`/politicas`:** sin sesión carga con su header simple, y `#anfitriones` lleva a la sección. Los enlaces están en el pie ("Políticas"), en la verificación ("Política de reservas"), en la tarjeta de reservar y en el formulario de anfitrión ("Política de anfitriones").
+12. **Build y lint:**
+    ```
+    npm run build   ✓ 3200 modules transformed (T3) → ✓ 3207 · ✓ built
+    npm run lint    ✖ 5 problems (5 errors, 0 warnings) → igual
+    ```
+
+Consulta de la sección 9 del README, al final:
+```
+wheelby.publish-vehicle | Rejected | anfitrion-2026-12 | vehicle-registration | matricula-ana.png  | borrado t
+wheelby.reserve-vehicle | Applied  |                   | driver-license       | licencia-ana.png   | f
+wheelby.reserve-vehicle | Applied  |                   | identity-card        | cedula-ana.png     | f
+…
+```
+
+### Desviaciones del plan
+- **`IDocumentAccess` opcional y al final** en los handlers de crear y aprobar, por decisión del estudiante (ver arriba). Si falta y la solicitud tiene adjuntos, el handler lanza un error interno claro; en la API siempre está registrado.
+- **Lectura de solicitudes:** `IPermissionRequestReadStore` y `PermissionRequestSummaryDTO` no cambian, porque las pruebas previas los construyen. Los endpoints completan la página con `DescribePermissionRequestsQuery`. Los permisos concedidos se leen con `IPermissionGrantReadStore`, una interfaz aparte de `IPermissionGrantRepository`, para no editar su doble. `IPermissionCatalog.Find` y `All` tienen implementación por defecto por el mismo motivo (`FixedPermissionCatalog`).
+- **Notificaciones:** los títulos son "Nueva solicitud: {nombre}", "Solicitud aprobada: {nombre}" y "Solicitud rechazada: {nombre}". Para `core.demo-action`, sin nombre propio, el texto es el de siempre y sus pruebas no cambian. El notificador recibe el catálogo como parámetro opcional.
+- **Un commit más que el plan:** `RF-VER-05: pide verificar antes de reservar`, porque el plan no asignaba un commit a la sección 6.4.
+- **Ícono `IdCard`** para "Verificación" en el perfil. `BadgeCheck`, el que proponía el plan, ya lo usaba "Anfitrión".
+- **Nombre visible en la auditoría:** `PERMISSION_LABEL` suma "Verificación de cuenta" para `wheelby.reserve-vehicle`.
+
+### Limitaciones que quedan
+- **Destino de las notificaciones de verificación:** las de aprobación o rechazo abren `/perfil/anfitrion`, como las de anfitrión. El tipo de notificación no dice qué permiso fue y el cliente no decide con el texto.
+- **"Mis solicitudes" en `/perfil/anfitrion`:** el reporte cuenta todas las solicitudes de permiso del usuario, incluidas las de verificación, aunque su subtítulo dice "para ser anfitrión". El reporte es de la Práctica 5 y no se tocó.
+
 ### Errores y correcciones del agente
+- **Conflictos con pruebas existentes no previstos en el plan:** `PermissionsIntegrationTests` y la posición de `IDocumentAccess`. Me detuve y pregunté en los dos casos.
+- **Rutas de `.csproj` destrozadas por el shell:** dos intentos con `node -e` y `sed` dejaron `Include="....DocumentsDocuments.ContractsDocuments.Contracts.csproj"`, porque se perdieron las barras invertidas. Se corrigió con el editor antes de compilar.
+- **`FakeDocumentAccess` duplicado:** creé uno en `Wheelby.Test/TestSupport` sin ver que ya existía en `Priority34Fakes.cs`: `error CS0101: The namespace 'Wheelby.Test.TestSupport' already contains a definition for 'FakeDocumentAccess'`. Se borró el nuevo y se usó el existente (`Agregar`).
+- **Variante de `Badge` inexistente:** `Type '"secondary"' is not assignable…`; se cambió a `highlight`.
+- **`docker compose up --build` falló al restaurar** con `NU1301 … Name or service not known (api.nuget.org:443)`. Era un DNS pasajero: desde el host y desde un contenedor `alpine` se resolvía bien, y el segundo intento funcionó. Quedó como trampa en `AGENTS.md`.
+- **Lectura de `localStorage`:** un `JSON.parse` del token falló en una comprobación del navegador (`Unexpected token 'e'`). Era solo el script de prueba.
+- **Datos borrados:** `docker compose down -v`, que pedía el plan, borró la base local, con las cuentas y los datos de las tareas anteriores.
+
 ### Lo que detecté yo (estudiante)
 <!-- La escribe el estudiante -->
 

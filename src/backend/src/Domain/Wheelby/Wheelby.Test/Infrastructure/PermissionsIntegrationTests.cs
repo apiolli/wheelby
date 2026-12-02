@@ -1,4 +1,5 @@
 using AccessControl.Contracts;
+using Documents.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -9,6 +10,7 @@ using Permissions.Application.Features.ApprovePermissionRequest;
 using Permissions.Application.Features.CreatePermissionRequest;
 using Permissions.Application.Features.RejectPermissionRequest;
 using Permissions.Contracts;
+using Permissions.Domain.PermissionGrants;
 using Permissions.Domain.PermissionRequests;
 using Permissions.Infrastructure;
 using Permissions.Infrastructure.Permissions;
@@ -73,6 +75,29 @@ public class PermissionsIntegrationTests
 
         var currentUser = new MutableCurrentUser(estandarId, "Standard");
         servicios.AddSingleton(typeof(ICurrentUser), currentUser);
+
+        // T4 (ajustes de diciembre): la solicitud de anfitrión adjunta la matrícula, así que hace
+        // falta un IDocumentAccess (Documents no se registra en esta prueba).
+        servicios.AddSingleton<IDocumentAccess>(new FakeDocumentAccess());
+    }
+
+    // T4 (ajustes de diciembre): pedir wheelby.publish-vehicle exige la cuenta verificada, la
+    // matrícula y aceptar los términos. Se concede la verificación directamente en la base y se
+    // adjunta un documento del Estándar; el flujo que la prueba comprueba no cambia.
+    private static async Task<CreatePermissionRequestCommand> SolicitudDeAnfitrionAsync(
+        IServiceProvider proveedor, Guid estandarId)
+    {
+        var db = proveedor.GetRequiredService<PermissionsDbContext>();
+        db.PermissionGrants.Add(PermissionGrant.Create(
+            estandarId, "wheelby.reserve-vehicle", Guid.NewGuid(),
+            new DateTime(2026, 10, 31, 10, 0, 0, DateTimeKind.Utc)));
+        await db.SaveChangesAsync();
+
+        var matricula = ((FakeDocumentAccess)proveedor.GetRequiredService<IDocumentAccess>()).Agregar(estandarId, "application/pdf");
+        return new CreatePermissionRequestCommand(
+            "wheelby.publish-vehicle",
+            [new PermissionAttachmentInput("vehicle-registration", matricula)],
+            AcceptTerms: true);
     }
 
     [Fact]
@@ -115,7 +140,7 @@ public class PermissionsIntegrationTests
         Assert.Empty(dbWheelby.Vehicles);
 
         // --- Paso 2: el Estándar crea la solicitud de wheelby.publish-vehicle → sigue sin permiso.
-        var requestId = await mediator.Send(new CreatePermissionRequestCommand("wheelby.publish-vehicle"));
+        var requestId = await mediator.Send(await SolicitudDeAnfitrionAsync(proveedor, estandarId));
 
         await Assert.ThrowsAsync<ForbiddenException>(() =>
             mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m, City: "Santiago de los Caballeros")));
@@ -177,7 +202,7 @@ public class PermissionsIntegrationTests
             mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m, City: "Santiago de los Caballeros")));
 
         // Crea la solicitud.
-        var requestId = await mediator.Send(new CreatePermissionRequestCommand("wheelby.publish-vehicle"));
+        var requestId = await mediator.Send(await SolicitudDeAnfitrionAsync(proveedor, estandarId));
 
         // El Administrador rechaza la solicitud.
         currentUser.Id = adminId;
@@ -225,7 +250,7 @@ public class PermissionsIntegrationTests
         var mediator = proveedor.GetRequiredService<IMediator>();
 
         // Act: solicitar wheelby.publish-vehicle es aceptado (Wheelby registró su permiso en el catálogo).
-        var requestId = await mediator.Send(new CreatePermissionRequestCommand("wheelby.publish-vehicle"));
+        var requestId = await mediator.Send(await SolicitudDeAnfitrionAsync(proveedor, estandarId));
 
         // Assert
         Assert.NotEqual(Guid.Empty, requestId);

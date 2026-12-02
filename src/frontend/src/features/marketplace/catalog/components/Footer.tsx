@@ -85,6 +85,9 @@ export default function Footer() {
           <Link to="/privacidad" className="hover:underline">
             Privacidad
           </Link>
+          <Link to="/politicas" className="hover:underline">
+            Políticas
+          </Link>
         </small>
         <span className="text-sm text-muted-foreground">
           Español (DO) · Precios en DOP

@@ -54,11 +54,40 @@ export interface PermissionRequest {
   id: string;
   requesterId: string;
   permissionCode: string;
+  // T4: nombre visible ("Verificación de cuenta", "Anfitrión"), adjuntos y términos aceptados.
+  displayName: string;
   status: PermissionRequestStatus;
   approverId: string | null;
   createdAt: string;
   resolvedAt: string | null;
   rejectionReason: string | null;
+  attachments: PermissionAttachment[];
+  termsVersion: string | null;
+  termsAcceptedAt: string | null;
+}
+
+// Un documento adjunto a una solicitud. missing: el usuario lo eliminó después de enviarla.
+export interface PermissionAttachment {
+  key: string;
+  label: string;
+  documentId: string;
+  fileName: string | null;
+  contentType: string | null;
+  missing: boolean;
+}
+
+// GET /permissions/catalog: lo que exige cada permiso.
+export interface PermissionDefinition {
+  code: string;
+  displayName: string;
+  description: string;
+  prerequisiteCodes: string[];
+  requiredAttachments: {
+    key: string;
+    label: string;
+    allowedContentTypes: string[];
+  }[];
+  termsVersion: string | null;
 }
 
 // GET /vehicles/available. Precios en DOP; los campos converted* llegan si se pide otra moneda.

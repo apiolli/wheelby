@@ -13,6 +13,15 @@ export function safeRedirect(search: string) {
     : target;
 }
 
+// ?volver= de la verificación de cuenta: la misma regla, una ruta interna o nada.
+export function safeReturnPath(value: string | null) {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
+  const path = value.split(/[?#]/)[0];
+  return path === AUTH_PREFIX || path.startsWith(`${AUTH_PREFIX}/`)
+    ? null
+    : value;
+}
+
 export const loginPath = (from: string) =>
   from === "/"
     ? "/auth/login"

@@ -31,6 +31,7 @@ public static class DependencyInjection
 
         // Catálogo de permisos: cada módulo registra los suyos (inversión de dependencia).
         services.AddSingleton<IPermissionDefinition, PublishVehiclePermissionDefinition>();
+        services.AddSingleton<IPermissionDefinition, ReserveVehiclePermissionDefinition>();
 
         // RD-10: ExchangeRate-API. La clave llega solo por entorno (ExchangeRate__ApiKey).
         services.Configure<ExchangeRateOptions>(configuration.GetSection(ExchangeRateOptions.SectionName));

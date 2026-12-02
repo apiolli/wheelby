@@ -100,14 +100,14 @@ function refreshAffected(
         });
     queryClient.invalidateQueries({ queryKey: ["reservations"] });
   }
-  // Aprobada o rechazada: cambia el estado de anfitrión (useHostStatus lee esta misma clave), así
-  // que el menú pasa a "Mis vehículos" sin recargar.
+  // Aprobada o rechazada: cambia el estado de anfitrión y la verificación (sus solicitudes y los
+  // permisos concedidos cuelgan de ["permissions"]), así que el menú y la reserva cambian sin recargar.
   if (
     everything ||
     has("permission.request-approved") ||
     has("permission.request-rejected")
   )
-    queryClient.invalidateQueries({ queryKey: queryKeys.myRequests });
+    queryClient.invalidateQueries({ queryKey: ["permissions"] });
   if (everything || has("permission.request-created"))
     queryClient.invalidateQueries({ queryKey: queryKeys.adminRequests });
 }

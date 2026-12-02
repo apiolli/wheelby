@@ -139,6 +139,13 @@ namespace Permissions.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTime?>("TermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TermsVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -152,6 +159,31 @@ namespace Permissions.Infrastructure.Persistence.Migrations
                         .HasFilter("\"Status\" = 'Pending'");
 
                     b.ToTable("PermissionRequests", "permissions");
+                });
+
+            modelBuilder.Entity("Permissions.Domain.PermissionRequests.PermissionRequest", b =>
+                {
+                    b.OwnsMany("Permissions.Domain.PermissionRequests.PermissionRequestAttachment", "Attachments", b1 =>
+                        {
+                            b1.Property<Guid>("PermissionRequestId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Key")
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)");
+
+                            b1.Property<Guid>("DocumentId")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("PermissionRequestId", "Key");
+
+                            b1.ToTable("PermissionRequestAttachments", "permissions");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PermissionRequestId");
+                        });
+
+                    b.Navigation("Attachments");
                 });
 #pragma warning restore 612, 618
         }

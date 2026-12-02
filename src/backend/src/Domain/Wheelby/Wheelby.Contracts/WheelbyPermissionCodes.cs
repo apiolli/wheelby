@@ -6,4 +6,7 @@ namespace Wheelby.Contracts;
 public static class WheelbyPermissionCodes
 {
     public const string PublishVehicle = "wheelby.publish-vehicle";
+
+    // RF-VER-05: cuenta verificada (cédula y licencia); hace falta para reservar.
+    public const string ReserveVehicle = "wheelby.reserve-vehicle";
 }

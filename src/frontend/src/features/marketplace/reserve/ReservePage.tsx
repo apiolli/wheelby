@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { errorCode, ERROR_CODES, toApiError } from "@/api/errors";
 import { PageError } from "@/components/custom/ErrorStates";
+import { useIsVerified } from "@/hooks/usePermissions";
 import { VehicleDetailSkeleton } from "@/components/custom/Skeletons";
 import { NotFoundPage } from "@/features/errors/ErrorPages";
 import { requestReservation } from "@/api/wheelby.api";
@@ -36,6 +37,7 @@ import { useBlockedDays } from "../vehicle/availability";
 import DateRangeField from "../vehicle/components/DateRangeField";
 import PriceBreakdown from "../vehicle/components/PriceBreakdown";
 import { useVehicle } from "../vehicle/useVehicle";
+import VerifyAccountCard from "./VerifyAccountCard";
 
 // Estado que la página de destino lee para mostrar el aviso de éxito.
 export interface RequestedState {
@@ -45,6 +47,7 @@ export interface RequestedState {
 type Problem =
   | { kind: "overlap"; message: string }
   | { kind: "own"; message: string }
+  | { kind: "unverified" }
   | { kind: "banner"; message: string; retry: boolean };
 
 // Flujo de reserva: revisar fechas, entender cómo funciona y enviar la solicitud. Las fechas
@@ -65,6 +68,8 @@ export default function ReservePage() {
     refetch: refetchVehicle,
   } = useVehicle(vehiculoId);
   const { blocked } = useBlockedDays(vehicle?.id);
+  // RF-VER-05: sin la cuenta verificada no se muestra el formulario.
+  const verification = useIsVerified();
 
   const [datesOpen, setDatesOpen] = useState(false);
   const [triedSubmit, setTriedSubmit] = useState(false);
@@ -106,7 +111,11 @@ export default function ReservePage() {
         });
       } else if (e.code === ERROR_CODES.ownVehicle)
         setProblem({ kind: "own", message: e.message });
-      else if (e.status === 400 && (e.fields.start || e.fields.end))
+      else if (e.code === ERROR_CODES.accountNotVerified) {
+        // La verificación cambió (o se revocó): se vuelve a leer y se muestra la tarjeta.
+        queryClient.invalidateQueries({ queryKey: queryKeys.myPermissions });
+        setProblem({ kind: "unverified" });
+      } else if (e.status === 400 && (e.fields.start || e.fields.end))
         setFieldError(e.fields.start ?? e.fields.end);
       else
         setProblem({
@@ -186,6 +195,15 @@ export default function ReservePage() {
             <ChevronLeft /> Volver a la ficha
           </Link>
         </m.div>
+      </Centered>
+    );
+
+  // Mientras se sabe si la cuenta está verificada, el esqueleto: nunca el formulario y luego la tarjeta.
+  if (verification.isPending) return <VehicleDetailSkeleton />;
+  if (verification.verified === false || problem?.kind === "unverified")
+    return (
+      <Centered>
+        <VerifyAccountCard back={back} />
       </Centered>
     );
 

@@ -21,6 +21,7 @@ import HostSection from "./sections/HostSection";
 import NotificationsSection from "./sections/NotificationsSection";
 import ReservationsSection from "./sections/ReservationsSection";
 import SecuritySection from "./sections/SecuritySection";
+import VerificationSection from "./sections/VerificationSection";
 
 // Perfil: sidebar de secciones + contenido en escritorio; en móvil, la lista de secciones es la
 // portada (/perfil) y cada sección se abre en su propia ruta con "volver".
@@ -80,6 +81,10 @@ export default function ProfilePage() {
               {!admin && (
                 <>
                   <Route path="reservas" element={<ReservationsSection />} />
+                  <Route
+                    path="verificacion"
+                    element={<VerificationSection />}
+                  />
                   <Route path="anfitrion" element={<HostSection />} />
                   {/* Las reservas recibidas viven ahora en /anfitrion/reservas. */}
                   <Route

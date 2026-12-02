@@ -31,6 +31,9 @@ export const HostReservationsPage = lazy(
   () => import("@/features/host/reservations/HostReservationsPage"),
 );
 export const LegalPage = lazy(() => import("@/features/legal/LegalPage"));
+export const PoliciesPage = lazy(
+  () => import("@/features/policies/PoliciesPage"),
+);
 export const NotificationsPage = lazy(
   () => import("@/features/notifications/NotificationsPage"),
 );

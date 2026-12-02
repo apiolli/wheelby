@@ -1,6 +1,14 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, m } from "motion/react";
-import { CircleAlert, Inbox, KeyRound } from "lucide-react";
+import {
+  CircleAlert,
+  Eye,
+  FileText,
+  Inbox,
+  KeyRound,
+  LoaderCircle,
+} from "lucide-react";
 import { Link } from "react-router";
 
 import {
@@ -8,10 +16,12 @@ import {
   listPendingRequests,
   rejectRequest,
 } from "@/api/admin.api";
-import { errorMessage } from "@/api/errors";
+import { ERROR_CODES, errorCode, errorMessage } from "@/api/errors";
+import { openBlob } from "@/api/wheelby.api";
 import ConfirmAction from "@/components/custom/ConfirmAction";
 import DisabledHint from "@/components/custom/DisabledHint";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ReasonAction from "@/features/profile/components/ReasonAction";
 import { formatDate, initial, shortId } from "@/lib/format";
@@ -93,6 +103,11 @@ export default function VerificationsSection() {
                 request={r}
                 requester={lookup(r.requesterId)}
                 isOwn={r.requesterId === me?.id}
+                onRefresh={() =>
+                  queryClient.invalidateQueries({
+                    queryKey: queryKeys.adminRequests,
+                  })
+                }
                 onApprove={(name) =>
                   resolve.mutateAsync({
                     run: () => approveRequest(r.id),
@@ -130,7 +145,17 @@ interface RequestCardProps {
   isOwn: boolean;
   onApprove: (name: string) => Promise<unknown>;
   onReject: (reason: string) => Promise<unknown>;
+  onRefresh: () => unknown;
 }
+
+// RF-VER-02: motivos rápidos del rechazo; rellenan el texto, que sigue siendo editable.
+const REJECT_PRESETS = [
+  "Documentos incompletos: falta una cara de la cédula.",
+  "El documento no es legible.",
+  "El documento no corresponde al titular de la cuenta.",
+  "La licencia de conducir está vencida.",
+  "La matrícula no está a nombre del solicitante.",
+] as const;
 
 function RequestCard({
   request,
@@ -138,7 +163,33 @@ function RequestCard({
   isOwn,
   onApprove,
   onReject,
+  onRefresh,
 }: RequestCardProps) {
+  // 409 permission.attachment-missing: el mensaje queda en la tarjeta y la solicitud sigue aquí.
+  const [approveError, setApproveError] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+
+  const approveOrExplain = async (name: string) => {
+    try {
+      setApproveError(null);
+      await onApprove(name);
+    } catch (err) {
+      if (errorCode(err) !== ERROR_CODES.attachmentMissing) throw err;
+      setApproveError(errorMessage(err));
+      onRefresh();
+    }
+  };
+
+  const view = async (documentId: string) => {
+    setOpening(documentId);
+    try {
+      await openBlob(`/documents/${documentId}/content`);
+    } catch (err) {
+      showToast(errorMessage(err));
+    } finally {
+      setOpening(null);
+    }
+  };
   const name = requester?.fullName ?? `Cuenta #${shortId(request.requesterId)}`;
   const approve = <Button disabled={isOwn}>Aprobar</Button>;
   const reject = (
@@ -186,13 +237,65 @@ function RequestCard({
           className="size-4 shrink-0 text-muted-foreground"
           strokeWidth={1.8}
         />
-        <span>
-          Pide:{" "}
-          <strong className="font-semibold">
-            {permissionLabel(request.permissionCode)}
-          </strong>
-        </span>
+        <span>Pide:</span>
+        <Badge variant="soft">
+          {request.displayName || permissionLabel(request.permissionCode)}
+        </Badge>
       </p>
+
+      {request.attachments.length > 0 && (
+        <ul className="mt-3 grid gap-1.5" aria-label="Documentos adjuntos">
+          {request.attachments.map((a) => (
+            <li
+              key={a.key}
+              className="flex items-center gap-2 rounded-xl border border-border-soft px-3 py-2 text-[13.5px]"
+            >
+              <FileText
+                className="size-4 shrink-0 text-muted-foreground"
+                strokeWidth={1.8}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{a.label}</span>
+                <span className="block truncate text-muted-foreground">
+                  {a.missing ? "Eliminado por el usuario" : a.fileName}
+                </span>
+              </span>
+              {!a.missing && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => view(a.documentId)}
+                  disabled={opening === a.documentId}
+                  aria-busy={opening === a.documentId}
+                  aria-label={`Ver ${a.label}`}
+                >
+                  {opening === a.documentId ? (
+                    <LoaderCircle className="animate-spin" />
+                  ) : (
+                    <Eye />
+                  )}
+                  Ver
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {request.termsVersion && request.termsAcceptedAt && (
+        <p className="mt-3 text-[13px] text-muted-foreground">
+          Aceptó los términos {request.termsVersion} el{" "}
+          {formatDate(request.termsAcceptedAt)}.
+        </p>
+      )}
+
+      {approveError && (
+        <Alert variant="destructive" className="mt-3">
+          <CircleAlert />
+          <AlertDescription>{approveError}</AlertDescription>
+        </Alert>
+      )}
 
       <div className="mt-auto pt-5">
         <div className="flex flex-wrap gap-2 border-t border-border-soft pt-4">
@@ -216,7 +319,7 @@ function RequestCard({
                     : `Obtendrá el permiso «${permissionLabel(request.permissionCode)}».`
                 }
                 confirmLabel="Aprobar"
-                onConfirm={() => onApprove(name)}
+                onConfirm={() => approveOrExplain(name)}
               />
               <ReasonAction
                 id={`reason-${request.id}`}
@@ -225,6 +328,7 @@ function RequestCard({
                 description="Le mostraremos el motivo en su perfil para que pueda corregirlo y volver a solicitarlo."
                 confirmLabel="Rechazar solicitud"
                 note="Escribe al menos 10 caracteres. El solicitante lo verá tal cual."
+                presets={REJECT_PRESETS}
                 onConfirm={onReject}
               />
             </>

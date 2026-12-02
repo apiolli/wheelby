@@ -26,6 +26,7 @@ public static class WheelbyErrorCodes
     public const string ReservationNotFound = "reservation.not-found";
     public const string ReservationInvalidData = "reservation.invalid-data";
     public const string ReservationOwnVehicle = "reservation.own-vehicle";
+    public const string ReservationAccountNotVerified = "reservation.account-not-verified";
     public const string ReservationNotParticipant = "reservation.not-participant";
     public const string ReservationNotHost = "reservation.not-host";
     public const string ReservationInvalidTransition = "reservation.invalid-transition";

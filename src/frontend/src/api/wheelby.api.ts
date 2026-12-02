@@ -1,6 +1,7 @@
 import type {
   DocumentSummary,
   PagedResult,
+  PermissionDefinition,
   PermissionRequest,
   Reservation,
   ReservationDocument,
@@ -216,10 +217,31 @@ export const cancelReservation = (id: string, reason?: string) =>
 
 // ---------- Permisos ----------
 
-export const requestPermission = (permissionCode: string) =>
+// T4: los permisos con requisitos llevan sus documentos (una clave por requisito) y, el de
+// anfitrión, la aceptación de los términos.
+export const requestPermission = (
+  permissionCode: string,
+  attachments?: { key: string; documentId: string }[],
+  acceptTerms = false,
+) =>
   wheelbyApi
-    .post<{ id: string }>("/permissions/requests", { permissionCode })
+    .post<{ id: string }>("/permissions/requests", {
+      permissionCode,
+      attachments,
+      acceptTerms,
+    })
     .then((r) => r.data);
+
+export const getPermissionCatalog = () =>
+  wheelbyApi
+    .get<PermissionDefinition[]>("/permissions/catalog")
+    .then((r) => r.data);
+
+// Los permisos concedidos del usuario de la sesión.
+export const getMyPermissions = () =>
+  wheelbyApi
+    .get<{ codes: string[] }>("/permissions/mine")
+    .then((r) => r.data.codes);
 
 export const listMyRequests = (page: number, pageSize: number) =>
   wheelbyApi

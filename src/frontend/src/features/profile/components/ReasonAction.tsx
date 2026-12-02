@@ -12,6 +12,8 @@ interface ReasonActionProps {
   confirmLabel: string;
   optional?: boolean;
   note?: string;
+  // Motivos rápidos: rellenan el texto, que sigue siendo editable.
+  presets?: readonly string[];
   onConfirm: (reason: string) => Promise<unknown>;
 }
 
@@ -24,6 +26,7 @@ export default function ReasonAction({
   confirmLabel,
   optional,
   note,
+  presets,
   onConfirm,
 }: ReasonActionProps) {
   const [reason, setReason] = useState("");
@@ -51,6 +54,32 @@ export default function ReasonAction({
       }}
       onConfirm={() => onConfirm(reason.trim())}
     >
+      {presets && presets.length > 0 && (
+        <div
+          className="flex flex-wrap gap-1.5"
+          aria-label="Motivos rápidos"
+          role="group"
+        >
+          {presets.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => {
+                setReason(p);
+                setTouched(true);
+              }}
+              className={
+                "rounded-full border px-3 py-1.5 text-left text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring " +
+                (reason === p
+                  ? "border-primary bg-primary-soft text-primary"
+                  : "border-border hover:border-foreground")
+              }
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      )}
       <ReasonField
         id={id}
         value={reason}
