@@ -4,12 +4,14 @@ import {
   addDays,
   CURRENCIES,
   daysBetween,
+  parseVehicleFilters,
   rangeSchema,
   today,
   type Currency,
 } from "@/lib/schemas";
+import type { VehicleType } from "@/types/types";
 
-// Búsqueda en la URL: ?desde=2026-12-20&hasta=2026-12-23&moneda=USD. Todo es opcional: sin
+// Búsqueda en la URL: ?desde=2026-12-20&hasta=2026-12-23&moneda=USD&tipo=moto&ciudad=Santiago. Todo es opcional: sin
 // fechas se buscan los próximos días; un valor inválido se ignora en vez de mostrar un error.
 export interface SearchState {
   from: string;
@@ -18,6 +20,8 @@ export interface SearchState {
   hasDates: boolean;
   currency: Currency;
   days: number;
+  type: VehicleType | undefined;
+  city: string | undefined;
 }
 
 export function readSearch(params: URLSearchParams): SearchState {
@@ -33,6 +37,7 @@ export function readSearch(params: URLSearchParams): SearchState {
     hasDates: range.success,
     currency: z.enum(CURRENCIES).catch("DOP").parse(params.get("moneda")),
     days: daysBetween(from, to),
+    ...parseVehicleFilters(params),
   };
 }
 

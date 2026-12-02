@@ -1,9 +1,12 @@
+import { Bike, Car, Motorbike, Scooter, type LucideIcon } from "lucide-react";
+
 import {
   ReservationStatus,
   type EmailStatus,
   type PermissionRequestStatus,
   type Role,
   type UserStatus,
+  type VehicleType,
 } from "@/types/types";
 
 // Textos y variantes de badge de los estados que devuelve la API.
@@ -79,3 +82,43 @@ export const EMAIL_STATUS_VARIANT: Record<EmailStatus, Variant> = {
   Sent: "success",
   Failed: "destructive",
 };
+
+// Tipos de vehículo (P4), en el orden en que se ofrecen. Lucide no tiene ícono propio para
+// "Otro": usa Car.
+export const VEHICLE_TYPES: VehicleType[] = [
+  "Car",
+  "Motorcycle",
+  "Bicycle",
+  "Scooter",
+  "Other",
+];
+
+export const VEHICLE_TYPE_LABEL: Record<VehicleType, string> = {
+  Car: "Auto",
+  Motorcycle: "Moto",
+  Bicycle: "Bicicleta",
+  Scooter: "Scooter",
+  Other: "Otro",
+};
+
+export const VEHICLE_TYPE_ICON: Record<VehicleType, LucideIcon> = {
+  Car: Car,
+  Motorcycle: Motorbike,
+  Bicycle: Bike,
+  Scooter: Scooter,
+  Other: Car,
+};
+
+// Sustantivo para el contador ("12 motos disponibles"), en singular y plural.
+export const VEHICLE_TYPE_NOUN: Record<VehicleType, [string, string]> = {
+  Car: ["auto", "autos"],
+  Motorcycle: ["moto", "motos"],
+  Bicycle: ["bicicleta", "bicicletas"],
+  Scooter: ["scooter", "scooters"],
+  Other: ["vehículo", "vehículos"],
+};
+
+export const vehicleNoun = (type: VehicleType | undefined, count: number) =>
+  (type ? VEHICLE_TYPE_NOUN[type] : (["vehículo", "vehículos"] as const))[
+    count === 1 ? 0 : 1
+  ];

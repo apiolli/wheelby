@@ -12,7 +12,18 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useScrollHidden } from "@/hooks/useScrollHidden";
 import { formatRangeWords } from "@/lib/format";
 import { HEADER_SPRING } from "@/lib/motion";
-import { addDays, CURRENCIES, today, type Currency } from "@/lib/schemas";
+import { VEHICLE_TYPE_LABEL } from "@/lib/labels";
+import {
+  addDays,
+  CURRENCIES,
+  today,
+  vehicleTypeSlug,
+  type Currency,
+} from "@/lib/schemas";
+import type { VehicleType } from "@/types/types";
+import CityField from "../search/components/CityField";
+import TypePicker from "../search/components/TypePicker";
+import FoldStep from "./FoldStep";
 import { readSearch } from "../search/params";
 import NotificationBell from "@/features/notifications/components/NotificationBell";
 import Logo from "./Logo";
@@ -78,6 +89,8 @@ function SearchScreen({
   const navigate = useNavigate();
   const [range, setRange] = useState<DayRange>({ from: null, to: null });
   const [currency, setCurrency] = useState<Currency>("DOP");
+  const [type, setType] = useState<VehicleType | undefined>(undefined);
+  const [city, setCity] = useState("");
   const complete = range.from !== null && range.to !== null;
 
   const search = () => {
@@ -86,6 +99,8 @@ function SearchScreen({
       hasta: range.to!,
     });
     if (currency !== "DOP") params.set("moneda", currency);
+    if (type) params.set("tipo", vehicleTypeSlug(type));
+    if (city.trim()) params.set("ciudad", city.trim());
     onOpenChange(false);
     navigate(`/buscar?${params}`);
   };
@@ -101,6 +116,8 @@ function SearchScreen({
               : { from: null, to: null },
           );
           setCurrency(current.currency);
+          setType(current.type);
+          setCity(current.city ?? "");
         }
         onOpenChange(next);
       }}
@@ -128,6 +145,15 @@ function SearchScreen({
               min={addDays(today(), 1)}
             />
           </section>
+          <FoldStep
+            title="Tipo"
+            value={type ? VEHICLE_TYPE_LABEL[type] : "Todos"}
+          >
+            <TypePicker value={type} onChange={setType} />
+          </FoldStep>
+          <FoldStep title="Ciudad" value={city.trim() || "Cualquiera"}>
+            <CityField value={city} onChange={setCity} />
+          </FoldStep>
           <section
             aria-labelledby="ms-currency"
             className="mt-4 rounded-[20px] border border-border p-4"

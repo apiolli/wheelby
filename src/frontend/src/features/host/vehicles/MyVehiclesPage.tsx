@@ -13,6 +13,7 @@ import {
 } from "@/components/custom/Skeletons";
 import { CarIllustration } from "@/components/custom/Illustrations";
 import Pagination from "@/components/custom/Pagination";
+import { vehicleTypeCity } from "@/features/marketplace/catalog/vehicle";
 import VehicleImage from "@/features/marketplace/vehicle/VehicleImage";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -214,6 +215,9 @@ function VehicleRow({
                 <span className="font-normal text-muted-foreground">
                   · {v.year}
                 </span>
+              </p>
+              <p className="truncate text-[13.5px] text-muted-foreground">
+                {vehicleTypeCity(v)}
               </p>
               <p className="text-[14px]">
                 <strong>{formatPrice(v.pricePerDay)}</strong>{" "}

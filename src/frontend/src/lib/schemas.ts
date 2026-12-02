@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { VehicleType } from "@/types/types";
 import { PASSWORD_RULES } from "./password";
 
 // Validaciones de formularios y de parámetros de URL, en un solo lugar. Los mensajes son los que
@@ -170,6 +171,46 @@ export function parseCatalogParams(params: URLSearchParams) {
     currency,
     page,
     custom: range.success,
+    ...parseVehicleFilters(params),
+  };
+}
+
+// Tipo de vehículo en la URL con slugs en español (?tipo=moto) ↔ valor de la API.
+export const VEHICLE_TYPE_SLUGS = {
+  auto: "Car",
+  moto: "Motorcycle",
+  bicicleta: "Bicycle",
+  scooter: "Scooter",
+  otro: "Other",
+} as const satisfies Record<string, VehicleType>;
+export type VehicleTypeSlug = keyof typeof VEHICLE_TYPE_SLUGS;
+
+export const vehicleTypeSlug = (type: VehicleType) =>
+  (Object.keys(VEHICLE_TYPE_SLUGS) as VehicleTypeSlug[]).find(
+    (slug) => VEHICLE_TYPE_SLUGS[slug] === type,
+  )!;
+
+// Mismo límite que Vehicle.City en el backend.
+export const CITY_FILTER_MAX = 80;
+
+// Filtros del catálogo y de la búsqueda (?tipo=&ciudad=). Un valor inválido se ignora sin error,
+// igual que la moneda. La ciudad se recorta; vacía o de más de 80 caracteres, no filtra.
+export function parseVehicleFilters(params: URLSearchParams): {
+  type: VehicleType | undefined;
+  city: string | undefined;
+} {
+  const slug = z
+    .enum(Object.keys(VEHICLE_TYPE_SLUGS) as [VehicleTypeSlug])
+    .safeParse(params.get("tipo"));
+  const city = z
+    .string()
+    .trim()
+    .min(1)
+    .max(CITY_FILTER_MAX)
+    .safeParse(params.get("ciudad") ?? "");
+  return {
+    type: slug.success ? VEHICLE_TYPE_SLUGS[slug.data] : undefined,
+    city: city.success ? city.data : undefined,
   };
 }
 

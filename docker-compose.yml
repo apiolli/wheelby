@@ -1,6 +1,7 @@
 # Wheelby completo con un solo comando, desde la raíz del repositorio:
 #   docker compose up --build
-# Solo la API publica un puerto. Los secretos llegan desde .env (copia de .env.example).
+# Publican puerto la API (8080) y la app web (5173). Los secretos llegan desde .env (copia de
+# .env.example).
 
 x-postgres-connection: &postgres-connection
   # Se arma aquí para no repetir la contraseña en .env. GSS Encryption Mode=Disable:
@@ -62,6 +63,20 @@ services:
         condition: service_healthy
       api:
         condition: service_started
+
+  # Frontend: build de Vite servido con nginx. Se publica en 5173 a propósito: es el origen que
+  # la API ya permite por CORS y el que usa App__ActivationUrl. No recibe secretos: VITE_API_URL
+  # es la URL pública de la API que usa el navegador.
+  web:
+    build:
+      context: ./src/frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-5173}:80"
+    depends_on:
+      - api
 
 volumes:
   wheelby-pgdata:

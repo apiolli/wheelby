@@ -1,15 +1,25 @@
-import { forwardRef, type ComponentProps } from "react";
+import { forwardRef, useState, type ComponentProps } from "react";
 import { m, AnimatePresence } from "motion/react";
-import { CalendarDays, ChevronDown, X } from "lucide-react";
+import { CalendarDays, ChevronDown, MapPin, X } from "lucide-react";
 import { cn } from "cn";
 
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { formatRangeWords } from "@/lib/format";
+import { VEHICLE_TYPE_ICON, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { CURRENCIES, type Currency } from "@/lib/schemas";
+import type { VehicleType } from "@/types/types";
 import type { SearchState } from "../params";
+import CityField from "./CityField";
 import DatesPopover from "./DatesPopover";
+import TypePicker from "./TypePicker";
 
-// Un chip de filtro activo. Para sumar ciudad, tipo o precio basta con agregar su entrada a
-// la lista que arma FilterRow; la fila no cambia.
+// Un chip de filtro activo. Para sumar otro filtro basta con agregar su entrada a la lista que
+// arma FilterRow; la fila no cambia.
 export interface ActiveFilter {
   id: string;
   label: string;
@@ -23,6 +33,11 @@ interface FilterRowProps {
   onClearDates: () => void;
   datesOpen: boolean;
   onDatesOpenChange: (open: boolean) => void;
+  onType: (type: VehicleType | undefined) => void;
+  // undefined: quita el filtro de ciudad.
+  onCity: (city: string | undefined) => void;
+  // Quita todos los filtros (fechas, moneda, tipo y ciudad).
+  onClearAll: () => void;
 }
 
 export default function FilterRow({
@@ -32,7 +47,18 @@ export default function FilterRow({
   onClearDates,
   datesOpen,
   onDatesOpenChange,
+  onType,
+  onCity,
+  onClearAll,
 }: FilterRowProps) {
+  const [typeOpen, setTypeOpen] = useState(false);
+  const [cityOpen, setCityOpen] = useState(false);
+  const [cityDraft, setCityDraft] = useState("");
+  const applyCity = (city: string) => {
+    onCity(city.trim() || undefined);
+    setCityOpen(false);
+  };
+  const TypeIcon = search.type ? VEHICLE_TYPE_ICON[search.type] : null;
   const active: ActiveFilter[] = [
     ...(search.hasDates
       ? [
@@ -49,6 +75,24 @@ export default function FilterRow({
             id: "currency",
             label: `Precios en ${search.currency}`,
             onRemove: () => onCurrency("DOP"),
+          },
+        ]
+      : []),
+    ...(search.type
+      ? [
+          {
+            id: "type",
+            label: VEHICLE_TYPE_LABEL[search.type],
+            onRemove: () => onType(undefined),
+          },
+        ]
+      : []),
+    ...(search.city
+      ? [
+          {
+            id: "city",
+            label: search.city,
+            onRemove: () => onCity(undefined),
           },
         ]
       : []),
@@ -69,6 +113,82 @@ export default function FilterRow({
           </FilterButton>
         }
       />
+
+      <Popover open={typeOpen} onOpenChange={setTypeOpen}>
+        <PopoverTrigger
+          render={
+            <FilterButton
+              active={Boolean(search.type)}
+              aria-label="Elegir tipo de vehículo"
+            />
+          }
+        >
+          {TypeIcon && <TypeIcon className="size-4" strokeWidth={1.75} />}
+          {search.type ? VEHICLE_TYPE_LABEL[search.type] : "Tipo"}
+          <ChevronDown className="size-3.5 opacity-60" strokeWidth={2} />
+        </PopoverTrigger>
+        <PopoverContent className="w-[min(calc(100vw-2rem),20rem)] p-3">
+          <TypePicker
+            value={search.type}
+            onChange={(type) => {
+              onType(type);
+              setTypeOpen(false);
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+
+      <Popover
+        open={cityOpen}
+        onOpenChange={(next) => {
+          if (next) setCityDraft(search.city ?? "");
+          setCityOpen(next);
+        }}
+      >
+        <PopoverTrigger
+          render={
+            <FilterButton
+              active={Boolean(search.city)}
+              aria-label="Elegir ciudad"
+            />
+          }
+        >
+          <MapPin className="size-4" strokeWidth={1.75} />
+          <span className="max-w-40 truncate">{search.city ?? "Ciudad"}</span>
+          <ChevronDown className="size-3.5 opacity-60" strokeWidth={2} />
+        </PopoverTrigger>
+        <PopoverContent className="w-[min(calc(100vw-2rem),22rem)] p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              applyCity(cityDraft);
+            }}
+            className="grid gap-3"
+          >
+            <CityField
+              value={cityDraft}
+              onChange={setCityDraft}
+              onPick={applyCity}
+              autoFocus
+            />
+            <div className="flex justify-end gap-2 border-t border-border-soft pt-3">
+              {search.city && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="rounded-full"
+                  onClick={() => applyCity("")}
+                >
+                  Quitar
+                </Button>
+              )}
+              <Button type="submit" className="rounded-full">
+                Aplicar
+              </Button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>
 
       <div
         role="radiogroup"
@@ -137,6 +257,15 @@ export default function FilterRow({
           ))}
         </AnimatePresence>
       </ul>
+      {active.length > 1 && (
+        <button
+          type="button"
+          onClick={onClearAll}
+          className="rounded px-1 text-[13px] font-semibold underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Limpiar filtros
+        </button>
+      )}
     </div>
   );
 }

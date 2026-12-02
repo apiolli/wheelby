@@ -1,0 +1,7 @@
+# Nunca entra a la imagen: dependencias locales, builds viejos ni variables de entorno.
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.log

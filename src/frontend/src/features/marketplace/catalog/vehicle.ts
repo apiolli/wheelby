@@ -1,9 +1,14 @@
 import { formatPrice } from "@/lib/format";
+import { VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import type { Currency } from "@/lib/schemas";
 import type { Vehicle } from "@/types/types";
 
 export const vehicleName = (v: Pick<Vehicle, "brand" | "model">) =>
   `${v.brand} ${v.model}`;
+
+// "Moto · Santiago" (sin ciudad, solo el tipo).
+export const vehicleTypeCity = (v: Pick<Vehicle, "type" | "city">) =>
+  [VEHICLE_TYPE_LABEL[v.type], v.city?.trim()].filter(Boolean).join(" · ");
 
 // Precio por día: siempre en DOP (lo que se cobra) y, si la búsqueda pidió otra moneda y la API
 // pudo convertir, el aproximado ("≈ US$45").
