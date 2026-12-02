@@ -20,6 +20,7 @@ import {
 import type { VehicleType } from "@/types/types";
 import TypeBar from "../search/components/TypeBar";
 import { vehicleHref } from "../search/params";
+import { useCurrencyFallback } from "../search/useCurrencyFallback";
 import TrustSection from "./components/TrustSection";
 import VehicleCard from "./components/VehicleCard";
 import { useAvailableVehicles } from "./hooks/useAvailableVehicles";
@@ -35,6 +36,8 @@ export default function CatalogPage() {
   const { data, isPending, isError, error, isPlaceholderData, refetch } =
     useAvailableVehicles(search);
   const linkSearch = { ...search, hasDates: search.custom };
+  // Sin clave de la API externa: vuelve a DOP con un aviso en vez de un error de sección.
+  const currencyBlocked = useCurrencyFallback(error, search.currency);
 
   // Cambiar un filtro vuelve a la página 1.
   const setFilter = (key: "tipo" | "ciudad", value: string | null) => {
@@ -78,7 +81,7 @@ export default function CatalogPage() {
         )}
       </m.header>
 
-      {isPending ? (
+      {isPending || currencyBlocked ? (
         <VehicleGridSkeleton className={GRID} />
       ) : isError ? (
         <SectionError

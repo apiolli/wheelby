@@ -18,6 +18,7 @@ import { vehicleNoun } from "@/lib/labels";
 import { vehicleTypeSlug, type Currency } from "@/lib/schemas";
 import type { PagedResult, Vehicle, VehicleType } from "@/types/types";
 import FilterRow from "./components/FilterRow";
+import { useCurrencyFallback } from "./useCurrencyFallback";
 import TypeBar from "./components/TypeBar";
 import { readSearch, vehicleHref } from "./params";
 import { useVehicleSearch } from "./useVehicleSearch";
@@ -32,6 +33,8 @@ export default function SearchPage() {
   const [params, setParams] = useSearchParams();
   const search = readSearch(params);
   const results = useVehicleSearch(search);
+  // Sin clave de la API externa: vuelve a DOP con un aviso en vez de un error de sección.
+  const currencyBlocked = useCurrencyFallback(results.error, search.currency);
   const [datesOpen, setDatesOpen] = useState(false);
 
   const update = (changes: Record<string, string | null>) => {
@@ -135,7 +138,7 @@ export default function SearchPage() {
         )}
       </m.header>
 
-      {results.isPending ? (
+      {results.isPending || currencyBlocked ? (
         <VehicleGridSkeleton className={RESULTS_GRID} />
       ) : results.isError && !fallback ? (
         <SectionError
