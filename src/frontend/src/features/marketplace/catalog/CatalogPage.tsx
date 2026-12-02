@@ -27,7 +27,7 @@ import { useAvailableVehicles } from "./hooks/useAvailableVehicles";
 const GRID =
   "grid grid-cols-1 gap-x-5 gap-y-8 min-[480px]:grid-cols-2 min-[780px]:grid-cols-3 min-[1024px]:grid-cols-4 min-[1440px]:grid-cols-5 min-[1680px]:grid-cols-6";
 
-// Catálogo: vehículos libres en las fechas de la URL (?desde=&hasta=&moneda=&tipo=&pagina=).
+// Catálogo: vehículos libres en las fechas de la URL (?desde=&hasta=&moneda=&tipo=&ciudad=&pagina=).
 // Cada tarjeta abre la ficha del vehículo con la misma búsqueda.
 export default function CatalogPage() {
   const [params, setParams] = useSearchParams();
@@ -36,14 +36,16 @@ export default function CatalogPage() {
     useAvailableVehicles(search);
   const linkSearch = { ...search, hasDates: search.custom };
 
-  // Cambiar el tipo vuelve a la página 1.
-  const setType = (type: VehicleType | undefined) => {
+  // Cambiar un filtro vuelve a la página 1.
+  const setFilter = (key: "tipo" | "ciudad", value: string | null) => {
     const next = new URLSearchParams(params);
-    if (type) next.set("tipo", vehicleTypeSlug(type));
-    else next.delete("tipo");
+    if (value) next.set(key, value);
+    else next.delete(key);
     next.delete("pagina");
     setParams(next);
   };
+  const setType = (type: VehicleType | undefined) =>
+    setFilter("tipo", type ? vehicleTypeSlug(type) : null);
 
   // Se pidió otra moneda y ningún precio vino convertido: la tasa no estuvo disponible.
   const conversionFailed =
@@ -66,6 +68,7 @@ export default function CatalogPage() {
             {search.custom ? "Libres del " : "Libres los próximos días: "}
             {formatDateRange(search.from, search.to)}
             {search.currency !== "DOP" && ` · Precios en ${search.currency}`}
+            {search.city && ` · En ${search.city}`}
           </p>
         </div>
         {data && (
@@ -83,19 +86,32 @@ export default function CatalogPage() {
           onRetry={() => refetch()}
           className="max-w-160"
         />
-      ) : data.items.length === 0 && search.type ? (
+      ) : data.items.length === 0 && (search.type || search.city) ? (
         <EmptyState
           illustration={<CarIllustration className="w-37.5" />}
           title="No hay vehículos con esos filtros."
-          text="Quita el filtro o prueba con otras fechas."
+          text="Quita un filtro o prueba con otras fechas."
           action={
-            <Button
-              variant="outline"
-              className="rounded-full"
-              onClick={() => setType(undefined)}
-            >
-              Quitar tipo
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {search.city && (
+                <Button
+                  variant="outline"
+                  className="rounded-full"
+                  onClick={() => setFilter("ciudad", null)}
+                >
+                  Quitar ciudad
+                </Button>
+              )}
+              {search.type && (
+                <Button
+                  variant="outline"
+                  className="rounded-full"
+                  onClick={() => setType(undefined)}
+                >
+                  Quitar tipo
+                </Button>
+              )}
+            </div>
           }
         />
       ) : data.items.length === 0 ? (
@@ -116,7 +132,7 @@ export default function CatalogPage() {
             </Alert>
           )}
           <m.ul
-            key={`${search.from}-${search.to}-${search.currency}-${search.type}-${search.page}`}
+            key={`${search.from}-${search.to}-${search.currency}-${search.type}-${search.city}-${search.page}`}
             {...STAGGER_LIST}
             className={GRID}
             style={{ opacity: isPlaceholderData ? 0.6 : 1 }}

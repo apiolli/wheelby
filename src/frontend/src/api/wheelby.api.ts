@@ -26,6 +26,9 @@ export interface AvailabilityQuery {
   currency?: string;
   // Filtros opcionales: solo se mandan con valor (axios omite los undefined).
   type?: VehicleType;
+  // Coincidencia exacta sin distinguir mayúsculas: "santiago" encuentra "Santiago" pero no
+  // "Santiago de los Caballeros".
+  city?: string;
 }
 
 export const searchAvailable = (q: AvailabilityQuery) =>

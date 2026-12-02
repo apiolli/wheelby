@@ -190,15 +190,28 @@ export const vehicleTypeSlug = (type: VehicleType) =>
     (slug) => VEHICLE_TYPE_SLUGS[slug] === type,
   )!;
 
-// Filtros del catálogo y de la búsqueda (?tipo=). Un valor inválido se ignora sin error, igual
-// que la moneda.
+// Mismo límite que Vehicle.City en el backend.
+export const CITY_FILTER_MAX = 80;
+
+// Filtros del catálogo y de la búsqueda (?tipo=&ciudad=). Un valor inválido se ignora sin error,
+// igual que la moneda. La ciudad se recorta; vacía o de más de 80 caracteres, no filtra.
 export function parseVehicleFilters(params: URLSearchParams): {
   type: VehicleType | undefined;
+  city: string | undefined;
 } {
   const slug = z
     .enum(Object.keys(VEHICLE_TYPE_SLUGS) as [VehicleTypeSlug])
     .safeParse(params.get("tipo"));
-  return { type: slug.success ? VEHICLE_TYPE_SLUGS[slug.data] : undefined };
+  const city = z
+    .string()
+    .trim()
+    .min(1)
+    .max(CITY_FILTER_MAX)
+    .safeParse(params.get("ciudad") ?? "");
+  return {
+    type: slug.success ? VEHICLE_TYPE_SLUGS[slug.data] : undefined,
+    city: city.success ? city.data : undefined,
+  };
 }
 
 export const pageParam = (params: URLSearchParams, key = "pagina") =>

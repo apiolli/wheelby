@@ -13,6 +13,7 @@ interface Params {
   currency: Currency;
   page: number;
   type?: VehicleType;
+  city?: string;
 }
 
 // Vehículos libres entre dos días. Con otra moneda, la API añade el precio convertido.
@@ -22,6 +23,7 @@ export function useAvailableVehicles({
   currency,
   page,
   type,
+  city,
 }: Params) {
   const query = {
     from: dayStartIso(from),
@@ -30,6 +32,7 @@ export function useAvailableVehicles({
     pageSize: CATALOG_PAGE_SIZE,
     currency: currency === "DOP" ? undefined : currency,
     type,
+    city,
   };
   return useQuery({
     queryKey: queryKeys.available(query),
