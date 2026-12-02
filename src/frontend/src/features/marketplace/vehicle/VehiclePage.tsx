@@ -36,6 +36,7 @@ import { readSearch, searchQueryString } from "../search/params";
 import { useBlockedDays } from "./availability";
 import { AdminNotice, OwnVehicleNotice } from "./components/PanelNotices";
 import ReservePanel, { type Range } from "./components/ReservePanel";
+import VehicleDescription from "./components/VehicleDescription";
 import VehicleGallery from "./components/VehicleGallery";
 import VehicleReviews from "./components/VehicleReviews";
 import { useVehicle } from "./useVehicle";
@@ -188,6 +189,8 @@ export default function VehiclePage() {
                 </div>
               ))}
             </dl>
+
+            <VehicleDescription description={vehicle.description} />
 
             <section className="grid gap-3 text-[14.5px]">
               <h2 className="text-xl font-bold tracking-tight">
