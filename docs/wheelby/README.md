@@ -18,7 +18,7 @@ Publicación de vehículos, búsqueda de disponibilidad, solicitud, confirmació
 | **Anfitrión Estándar** | Registrarse en `POST /auth/register`, activar la cuenta y hacer `POST /auth/login`. Su token se llama **token de anfitrión**. |
 | **Inquilino Estándar** | Igual que el anfitrión, otro correo. Su token se llama **token de inquilino**. |
 
-Un Estándar **no** puede publicar hasta que un Administrador le apruebe el permiso `wheelby.publish-vehicle` en Gestión de permisos. El rol `Administrator` no opera como miembro: recibe 403 en las rutas de `/vehicles` y `/reservations`.
+Un Estándar **no** puede publicar hasta que un Administrador le apruebe el permiso `wheelby.publish-vehicle` en Gestión de permisos, y **no** puede reservar hasta que le apruebe la verificación de cuenta (`wheelby.reserve-vehicle`). Pedir ser anfitrión exige tener la cuenta verificada, la matrícula del vehículo y aceptar los términos (ajustes de diciembre T4; detalle en la sección 15 del README principal). El rol `Administrator` no opera como miembro: recibe 403 en las rutas de `/vehicles` y `/reservations`.
 
 ## Rutas
 
@@ -110,7 +110,14 @@ Para autenticarte en Scalar: ejecuta `POST /auth/login`, copia el `accessToken` 
 
   Responde **403** ("No tienes el permiso wheelby.publish-vehicle para publicar vehículos.").
 
-- [x] El Administrador aprueba el permiso. El anfitrión crea `POST /permissions/requests` con `{ "permissionCode": "wheelby.publish-vehicle" }` → **201**. El Administrador aprueba con `POST /admin/permissions/requests/{id}/approve` → **204**.
+- [x] El anfitrión verifica su cuenta (`wheelby.reserve-vehicle` con la cédula y la licencia, aprobada por el Administrador) y pide ser anfitrión con la matrícula y los términos:
+
+  ```
+  POST /permissions/requests
+  { "permissionCode": "wheelby.publish-vehicle", "attachments": [{ "key": "vehicle-registration", "documentId": "<id>" }], "acceptTerms": true }
+  ```
+
+  → **201**. El Administrador aprueba con `POST /admin/permissions/requests/{id}/approve` → **204**. Sin la verificación → **403** `permission.prerequisite-missing`; sin aceptar los términos → **400** en `acceptTerms`.
 
 - [x] Ahora `POST /vehicles` con el mismo cuerpo → **201** con `{ "id": "<guid>" }`. En la base:
 
@@ -163,9 +170,10 @@ Para autenticarte en Scalar: ejecuta `POST /auth/login`, copia el `accessToken` 
   { "vehicleId": "<guid del vehículo>", "start": "2026-11-05T10:00:00Z", "end": "2026-11-07T10:00:00Z" }
   ```
 
-  Responde **201** con `{ "id": "<guid>" }`. La reserva nace en `Pending`.
+  Responde **201** con `{ "id": "<guid>" }`. La reserva nace en `Pending`. El inquilino debe tener la cuenta verificada.
 
   - Vehículo inexistente → **404** ("El vehículo no existe.").
+  - Sin la cuenta verificada → **403** `reservation.account-not-verified` ("Verifica tu cuenta para reservar.").
   - Solicitar el propio vehículo (inquilino = dueño) → **403** ("No puedes reservar tu propio vehículo.").
   - Solape con una reserva bloqueante ya existente → **409** ("El vehículo ya tiene una reserva bloqueante que solapa esas fechas.").
 

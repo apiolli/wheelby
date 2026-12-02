@@ -56,10 +56,10 @@ Todo lo que se ve vive en la ruta o en su query string, así se puede enlazar, r
 | `/perfil/notificaciones` | Correo y avisos: recibir también por correo (los dos roles) | — |
 | `/perfil/reservas` | Reservas como arrendatario | `?pagina=` |
 | `/perfil/verificacion` | Verificación de cuenta: cédula y licencia, y su estado (solo Estándar) | `?volver=<ruta interna>` (validada con `lib/redirect.ts`) |
-| `/perfil/anfitrion` | Solicitar ser anfitrión, "Mis solicitudes" por mes y mis documentos | `?desde=&hasta=&vista=tabla` |
+| `/perfil/anfitrion` | Solicitar ser anfitrión (con sus requisitos), "Mis solicitudes" por mes y mis documentos | `?desde=&hasta=&vista=tabla` |
 | `/admin` | Resumen (solo Administrador) | — |
 | `/admin/usuarios` | Usuarios y sus acciones | `?q=&rol=&estado=&pagina=&cuenta=<id>` |
-| `/admin/verificaciones` | Solicitudes de permiso pendientes | — |
+| `/admin/verificaciones` | Solicitudes de permiso pendientes, con sus adjuntos y términos | — |
 | `/admin/reservas` | Todas las reservas | `?estado=&pagina=` |
 | `/admin/documentos` | Documentos de todas las cuentas | `?pagina=` |
 | `/admin/correos` | Cola de correos: estado, intentos y último error (sin el cuerpo) | `?estado=pendiente\|enviado\|fallido&pagina=&correo=<id>` |
@@ -129,25 +129,26 @@ Cómo se muestra cada acción, cada campo y cada valor está en un solo lugar: `
 src/
 ├── api/            # cliente axios, errores (problem+json) y una función por endpoint
 ├── stores/         # sesión y campana abierta (Zustand)
-├── hooks/          # media queries, scroll, conexión y hora actual
+├── hooks/          # media queries, scroll, conexión, hora actual, municipios y permisos propios
 ├── lib/            # schemas (Zod), formatos, transiciones de Motion, claves de Query, textos de estados, tipos de notificación
 │   └── audit.ts    # cómo se muestra la auditoría: acciones, campos, valores y resúmenes
 ├── router/         # rutas y páginas en carga diferida
 ├── components/
 │   ├── ui/         # primitivos (no llevan lógica de negocio)
-│   ├── custom/     # piezas compartidas: ConfirmAction, EmptyState, Pagination, badges de estado…
+│   ├── custom/     # piezas compartidas: ConfirmAction, EmptyState, Pagination, MunicipalityPicker, badges de estado…
 │   └── layout/     # ProtectedRoute, AppLayout, MotionRoot
 └── features/
     ├── auth/          # login, registro, recuperación y activación
     ├── marketplace/   # header, catálogo, búsqueda, ficha y reserva
     ├── reservations/  # detalle de una reserva
     ├── host/          # anfitrión: mis vehículos, reservas recibidas e ingresos
-    ├── profile/       # secciones del perfil
-    ├── notifications/ # campana, sondeo, bandeja y marcar como leída
+    ├── profile/       # secciones del perfil (incluye la verificación y la solicitud de anfitrión)
+    ├── notifications/ # campana, sondeo, bandeja, marcar como leída y eliminar leídas
     ├── reports/       # selector de rango (compartido con la auditoría), barras, tablas y reportes
     ├── admin/         # panel de administración (incluye la cola de correos y los reportes)
     │   └── sections/AuditSection.tsx  # auditoría: filtros, tabla y detalle (components/Audit*.tsx)
     ├── legal/         # términos y privacidad
+    ├── policies/      # /politicas: reservas y anfitriones
     └── errors/        # páginas de error
 ```
 
@@ -159,8 +160,8 @@ El prototipo usa datos simulados. Donde la API no tiene la función, se adaptó 
 - **Datos del vehículo:** el anfitrión carga tipo, ciudad, descripción y hasta 10 fotos (`src/lib/features.ts`). Las tarjetas muestran el tipo y la ciudad; la ficha, además, la descripción. Las reservas no muestran el tipo: la API de reservas no lo devuelve.
 - **Calificación:** la API no tiene una calificación del vehículo. La ficha muestra las reseñas de reservas completadas y su promedio, calculado en el cliente; las tarjetas del catálogo no llevan calificación.
 - **Favoritos:** no existen en la API; se quitaron.
-- **Anfitrión:** es el permiso `wheelby.publish-vehicle`, que se pide y aprueba desde Gestión de permisos. No hay documentos adjuntos a la solicitud.
+- **Anfitrión:** es el permiso `wheelby.publish-vehicle`, que se pide y aprueba desde Gestión de permisos. Desde T4 exige la cuenta verificada, la matrícula adjunta y aceptar los términos (ver "Verificación y anfitriones").
 - **Usuarios:** los estados son Activa, Sin activar y Desactivada (la API no expone el bloqueo por intentos). La búsqueda y los filtros se hacen en el cliente, porque la API solo pagina.
-- **Notificaciones:** no hay tiempo real ni "marcar todas como leídas"; la campana consulta cada 30 s.
+- **Notificaciones:** no hay tiempo real ni "marcar todas como leídas"; la campana consulta cada 30 s. Las leídas se pueden eliminar.
 - **Cola de correos:** el Administrador la consulta, pero no puede reintentar un envío ni ver el cuerpo: la API no lo ofrece.
 - **Administrador:** la API no le permite reservar ni publicar, así que no ve el catálogo; entra directo a su panel.

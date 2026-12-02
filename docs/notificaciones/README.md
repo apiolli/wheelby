@@ -42,7 +42,11 @@ Migraciones nuevas (las anteriores no se tocaron): `QueuedEmailRetries`, `Notifi
 | `Confirmed → InProgress` | igual | Inquilino | `reservation.started` |
 | `InProgress → Completed` | igual | Inquilino | `reservation.completed` |
 
-Quien actúa nunca recibe su propio aviso. El correo de cada notificación lleva el título como asunto y como cuerpo el saludo, el mensaje y la línea fija «Puedes ver tus notificaciones en Wheelby.».
+Quien actúa nunca recibe su propio aviso. Los avisos de permisos usan el nombre visible del permiso cuando su definición lo trae (ajustes de diciembre T4): "Nueva solicitud: Verificación de cuenta", "Solicitud aprobada: Anfitrión" o "Solicitud rechazada: …" con el motivo. `core.demo-action`, sin nombre propio, conserva el texto de siempre con el código ("Nueva solicitud de permiso").
+
+El destinatario puede **eliminar** las notificaciones que ya leyó, una por una o todas (RF-NOT-14, ajustes de diciembre T5). El borrado es físico, solo afecta a las propias y leídas, y no toca el correo encolado.
+
+El correo de cada notificación lleva el título como asunto y como cuerpo el saludo, el mensaje y la línea fija «Puedes ver tus notificaciones en Wheelby.».
 
 ## 3. Decisiones
 

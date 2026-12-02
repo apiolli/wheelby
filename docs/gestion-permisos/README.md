@@ -32,11 +32,15 @@ Un Administrador **no** tiene concesiones automáticas: para usar `POST /permiss
 
 ## Catálogo de permisos
 
-El catálogo se arma en DI con los `IPermissionDefinition` que registra cada módulo. El propio módulo Permissions registra uno:
+El catálogo se arma en DI con los `IPermissionDefinition` que registra cada módulo. Cada definición puede declarar, además, un nombre visible, permisos previos, documentos que hay que adjuntar y una versión de términos (ajustes de diciembre T4). El Core no conoce a quien los declara: Wheelby registra los suyos.
 
-| Código | Descripción |
-| ------ | ----------- |
-| `core.demo-action` | Acción de demostración del Core. |
+| Código | Módulo | Nombre visible | Requisitos |
+| ------ | ------ | -------------- | ---------- |
+| `core.demo-action` | Permissions | — | Ninguno. Acción de demostración del Core. |
+| `wheelby.reserve-vehicle` | Wheelby | Verificación de cuenta | Adjuntar `identity-card` y `driver-license` (PDF, JPG o PNG, del propio usuario). Hace falta para reservar. |
+| `wheelby.publish-vehicle` | Wheelby | Anfitrión | Tener `wheelby.reserve-vehicle`, adjuntar `vehicle-registration` y aceptar los términos `anfitrion-2026-12`. Hace falta para publicar. |
+
+`GET /permissions/catalog` devuelve el catálogo con sus requisitos.
 
 Un código que no esté en el catálogo se rechaza con **400** al solicitarlo. El código se valida por forma: minúsculas, dígitos, puntos y guiones, máximo 100 caracteres (`^[a-z0-9]+([.-][a-z0-9]+)*$`).
 
@@ -44,11 +48,13 @@ Un código que no esté en el catálogo se rechaza con **400** al solicitarlo. E
 
 | Ruta | Sesión | Cuerpo | Qué hace |
 | ---- | ------ | ------ | -------- |
-| `POST /permissions/requests` | Autenticado | `{ "permissionCode": "core.demo-action" }` | Crea la solicitud. Responde **201** con el `id`. |
-| `GET /permissions/requests/mine` | Autenticado | — | Lista paginada de las solicitudes del usuario actual. |
+| `POST /permissions/requests` | Autenticado | `{ "permissionCode": "core.demo-action" }`; si el permiso tiene requisitos, además `attachments: [{ key, documentId }]` y `acceptTerms` | Crea la solicitud. Responde **201** con el `id`. Sin el permiso previo → **403** `permission.prerequisite-missing`; adjuntos incompletos, desconocidos, repetidos, inexistentes o de otro tipo → **400** en `attachments`; un documento de otra persona → **403** `permission.attachment-not-owner`; sin aceptar los términos → **400** en `acceptTerms`. |
+| `GET /permissions/requests/mine` | Autenticado | — | Lista paginada de las solicitudes del usuario actual, con `displayName`, `attachments` (`missing` si el documento ya no existe), `termsVersion` y `termsAcceptedAt`. |
+| `GET /permissions/catalog` | Autenticado | — | Las definiciones del catálogo con sus requisitos. |
+| `GET /permissions/mine` | Autenticado | — | `{ "codes": [...] }`: los permisos concedidos del usuario actual. |
 | `POST /permissions/demo-action` | Autenticado **con la concesión** | — | **200** si el usuario tiene el permiso, **403** si no. |
 | `GET /admin/permissions/requests?page=1&pageSize=20` | Administrador | — | Lista paginada de las solicitudes pendientes de todos. |
-| `POST /admin/permissions/requests/{id}/approve` | Administrador | — | Aprueba y aplica. Responde **204**. |
+| `POST /admin/permissions/requests/{id}/approve` | Administrador | — | Aprueba y aplica. Responde **204**. Si un documento adjunto fue eliminado → **409** `permission.attachment-missing` y la solicitud sigue `Pending`. |
 | `POST /admin/permissions/requests/{id}/reject` | Administrador | `{ "reason": "..." }` | Rechaza. Responde **204**. |
 
 Sin sesión → **401**. Con sesión pero sin rol de Administrador en las rutas `/admin/permissions` → **403** ("No tienes permiso para realizar esta operación.").
@@ -239,7 +245,7 @@ Para autenticarte en Scalar: ejecuta `POST /auth/login`, copia el `accessToken` 
 
 ## Pruebas automáticas
 
-Las 71 pruebas de `Permissions.Test` están en `src/backend/src/Core/Permissions/Permissions.Test/` y se ejecutan sin levantar la API ni PostgreSQL, junto con las del resto del proyecto, desde la raíz del repositorio y sin instalar .NET:
+Las 119 pruebas de `Permissions.Test` están en `src/backend/src/Core/Permissions/Permissions.Test/` y se ejecutan sin levantar la API ni PostgreSQL, junto con las del resto del proyecto, desde la raíz del repositorio y sin instalar .NET:
 
 ```bash
 docker build --target test .
@@ -255,8 +261,8 @@ Cubren el dominio (reglas y matriz completa de transiciones), los casos de uso (
 - **El dominio no lee el reloj (RD-11):** las fechas llegan como parámetro `utcNow`; el handler lo obtiene del `IClock` inyectado.
 - **Aplicación automática:** al aprobar se hace `Pending → Approved → Applied` y se crea el `PermissionGrant` **en la misma transacción**. Si algo falla, se revierte todo y la solicitud sigue `Pending`.
 - **Carreras entre peticiones simultáneas:** un índice único parcial sobre `PermissionRequests (RequesterId, PermissionCode)` con filtro `"Status" = 'Pending'` impide dos solicitudes pendientes del mismo permiso, y un índice único sobre `PermissionGrants (UserId, PermissionCode)` impide dos concesiones del mismo permiso. La tabla `PermissionRequests` usa la columna de sistema `xmin` de PostgreSQL como token de concurrencia: una actualización simultánea se rechaza con **409**.
-- **Errores por código HTTP:** 400 (datos inválidos o código fuera del catálogo), 403 (sin rol, sin concesión, o la propia solicitud), 404 (la solicitud no existe), 409 (estado que no admite la transición, solicitud o concesión duplicada). Nunca un 500 por estos casos.
-- **Sin notificaciones ni auditoría:** esta pieza no envía correos y no registra bitácora de decisiones.
+- **Errores por código HTTP:** 400 (datos inválidos, código fuera del catálogo, adjuntos o términos), 403 (sin rol, sin concesión, la propia solicitud, sin el permiso previo o un documento ajeno), 404 (la solicitud no existe), 409 (estado que no admite la transición, solicitud o concesión duplicada, adjunto eliminado al aprobar). Nunca un 500 por estos casos.
+- **Notificaciones y auditoría:** desde la Práctica 5, crear una solicitud avisa a los Administradores activos y resolverla avisa al solicitante (bandeja y correo; los títulos usan el nombre visible del permiso). Desde la Asignación 4, aprobar y rechazar dejan un registro en el historial de auditoría.
 - **Referencia lógica, no clave foránea:** `RequesterId`, `ApproverId` y `UserId` apuntan a usuarios del módulo de Control de acceso sin clave foránea entre esquemas.
 
 ## Pull requests de esta pieza

@@ -1,8 +1,8 @@
 # Wheelby — Ajustes pendientes del backend (módulo de negocio)
 
-> Estado al 2026-11-17: Prioridades 1 a 4 hechas. Solo queda la convención de fechas (Prioridad 2), pendiente de decisión.
+> Estado al 2026-12-02: Prioridades 1 a 4 hechas. Solo queda la convención de fechas (Prioridad 2), pendiente de decisión. Después de esta lista entraron, en los ajustes de diciembre, el catálogo de municipios (la ciudad pasó a ser obligatoria y del catálogo, T3) y la verificación de cuenta para reservar (T4).
 
-Lista de cambios recomendados al módulo Wheelby, surgida de contrastar el diseño del frontend con la API actual. Está ordenada por prioridad. **Auditoría y reportes del Core no entran aquí:** están pendientes aparte y no se mezclan con este documento.
+Lista de cambios recomendados al módulo Wheelby, surgida de contrastar el diseño del frontend con la API actual. Está ordenada por prioridad. **Auditoría y reportes del Core no entran aquí:** se hicieron aparte (reportes en la Práctica 5, auditoría en la Asignación 4) y no se mezclan con este documento.
 
 Estado de referencia: máquina de estados de reservas implementada (Pending, Confirmed, InProgress, Completed, Cancelled), publicación de vehículos con el permiso `wheelby.publish-vehicle`, búsqueda por fechas, listados de reservas y errores en `problem+json`.
 
@@ -39,7 +39,7 @@ Estado de referencia: máquina de estados de reservas implementada (Pending, Con
 ## Prioridad 4 — si sobra tiempo
 
 - [x] **Editar y desactivar vehículos:** `PUT /vehicles/{id}` e `IsActive`. Solo el dueño; placa única; no se puede desactivar con reservas Confirmed o InProgress. *Hecho: `PUT /vehicles/{id}`, `POST /vehicles/{id}/deactivate` y `/activate`. Inactivo: fuera de la búsqueda y sin reservas ni confirmaciones nuevas.*
-- [x] **Más datos del vehículo:** `City`, `Type` (enum corto) y `Description`, con sus filtros en `GET /vehicles/available`. *Hecho: `Type` (`Car`, `Motorcycle`, `Bicycle`, `Scooter`, `Other`), `City` y `Description` opcionales; filtros `city` y `type`.*
+- [x] **Más datos del vehículo:** `City`, `Type` (enum corto) y `Description`, con sus filtros en `GET /vehicles/available`. *Hecho: `Type` (`Car`, `Motorcycle`, `Bicycle`, `Scooter`, `Other`), `City` y `Description`; filtros `city` y `type`. Desde T3, `City` es obligatoria al publicar o editar y debe ser uno de los 158 municipios (`GET /cities`).*
 - [x] **Fotos de vehículos.** `Document.CanBeAccessedBy` solo deja ver al dueño o al Administrador, así que un inquilino no vería las fotos. Solución sin tocar el Core: tabla `VehiclePhotos(VehicleId, DocumentId)` en Wheelby y `GET /vehicles/{id}/photos/{documentId}`, que valida la sesión y lee el archivo a través de una interfaz del módulo Documents. *Hecho como se propuso, más `POST`/`DELETE` y listado. Máximo 10, solo imágenes propias.*
 - [x] **Expirar solicitudes.** Job del Worker que pase a Cancelled las reservas Pending cuya `StartDate` ya pasó (hoy `Confirm` exige `utcNow <= StartDate`, así que quedan colgadas). *Hecho: `ReservationExpiryWorker` en el Worker; actor `System` agregado a la fila `Pending → Cancelled` de la máquina (sigue habiendo 5 filas).*
 - [x] **Restricción `EXCLUDE` en PostgreSQL** (requiere `btree_gist`) para cerrar la carrera entre confirmaciones simultáneas: *Hecho: migración `NoBlockingOverlap`; la violación se traduce a 409 `vehicle.overlap`.*
@@ -57,7 +57,7 @@ Estado de referencia: máquina de estados de reservas implementada (Pending, Con
 
 ## Fuera de este documento
 
-- Auditoría y reportes del Core (pendientes aparte).
+- Auditoría y reportes del Core (hechos aparte: Asignación 4 y Práctica 5).
 - Pagos, depósitos, seguros y mensajería entre usuarios.
 
 ## Orden sugerido

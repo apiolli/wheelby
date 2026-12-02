@@ -134,6 +134,7 @@ La app web (React + Vite, en `src/frontend`) se levanta con el mismo comando que
 
   La página llama a `POST /auth/activate` y lleva al inicio de sesión. Con el valor de ejemplo (`http://localhost:8080/auth/activate`) el enlace apunta a la API, como en la sección 3.
 - **Rutas al recargar.** nginx devuelve `index.html` para cualquier ruta de la app, así que recargar en `/vehiculos/<id>` o `/admin/auditoria` funciona.
+- **Verificación y anfitriones.** Para reservar, cada Estándar verifica su cuenta en `/perfil/verificacion`; para ser anfitrión, la solicitud de `/perfil/anfitrion` pide además la matrícula y aceptar los términos. Las políticas están en `/politicas`, sin sesión (sección 15).
 - **La imagen solo lleva el build.** El `.env` del frontend no entra en ella (`src/frontend/.dockerignore`). Compruébalo con `docker compose run --rm web ls -a /usr/share/nginx/html`, que lista solo los archivos compilados.
 
 ### Modo desarrollo, sin Docker
@@ -576,6 +577,7 @@ GET /vehicles/available?from=2030-01-10T10:00:00Z&to=2030-01-12T10:00:00Z&curren
 - **Notificaciones y cola de correos** (RF-NOT-01 a 13): sección 12 de este documento; cada criterio `CA-NOT-*` con su prueba en [docs/notificaciones/README.md](docs/notificaciones/README.md).
 - **Reportes** (RF-REP-01 a 05): sección 13 de este documento.
 - **Historial de auditoría** (RF-AUD-01 a 07): sección 14 de este documento; diseño y cada criterio con su prueba en [docs/auditoria/README.md](docs/auditoria/README.md).
+- **Ajustes de diciembre:** catálogo de municipios (sección 4, "Ciudad del vehículo"), eliminar notificaciones leídas (RF-NOT-14, sección 12.4) y verificación y anfitriones (sección 15). Bitácora en [docs/bitacora-ajustes-diciembre.md](docs/bitacora-ajustes-diciembre.md).
 
 Atajos útiles:
 
@@ -611,7 +613,7 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **560 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401), la Asignación 4 agregó 99 con dos proyectos nuevos (ver abajo), el rechazo controlado de la API externa sin clave agregó 9 (`ExchangeRateKeyRejectionTests`) eliminar notificaciones leídas agregó 8 (`DeleteNotificationsHandlerTests` y `DeleteNotificationRouteTests`) el catálogo de municipios agregó 20 (`DominicanMunicipalitiesTests`, `VehicleCityCatalogTests`, `NormalizeVehicleCitiesHandlerTests` y `CitiesEndpointRouteTests`) y la verificación y los anfitriones agregaron 23 (sección 15):
+Son **560 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401), la Asignación 4 agregó 99 con dos proyectos nuevos (ver abajo), el rechazo controlado de la API externa sin clave agregó 9 (`ExchangeRateKeyRejectionTests`), eliminar notificaciones leídas agregó 8 (`DeleteNotificationsHandlerTests` y `DeleteNotificationRouteTests`), el catálogo de municipios agregó 20 (`DominicanMunicipalitiesTests`, `VehicleCityCatalogTests`, `NormalizeVehicleCitiesHandlerTests` y `CitiesEndpointRouteTests`) y la verificación y los anfitriones agregaron 23 (sección 15):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
@@ -890,13 +892,17 @@ Sal con `\q`.
 ├─ docs/
 │  ├─ maquina-de-estados.md          Máquinas de estados de la Reserva y de los Permisos
 │  ├─ wheelby/README.md              Cómo probar el módulo de negocio Wheelby
+│  ├─ wheelby/pendientes-backend.md  Lista de ajustes del backend del negocio y su estado
 │  ├─ control-acceso/README.md       Cómo verificar cada criterio de Control de acceso
 │  ├─ gestion-permisos/README.md     Cómo verificar cada criterio de Gestión de permisos
 │  ├─ notificaciones/README.md       Motor de notificaciones, cola de correos y cada criterio CA-NOT-*
 │  ├─ auditoria/README.md            Historial de auditoría y cada criterio RF-AUD-*
 │  ├─ criterios-notificaciones-reportes.md  Criterios de aceptación de la Práctica 5
 │  ├─ practica-5/tarea-agente.md     Diseño y orden de trabajo de la Práctica 5
-│  └─ bitacora-asignacion-2.md       Bitácora de la sesión con el agente
+│  ├─ ajustes-diciembre/             Planes de los ajustes de diciembre (T2 a T5)
+│  ├─ bitacora-asignacion-2.md       Bitácoras de las sesiones con el agente (también 3, 4,
+│  │                                 bitacora/ y bitacora-ajustes-diciembre.md)
+│  └─ futura-info/README.md          Visión general del proyecto
 └─ src/
    ├─ frontend/                      App web (React + Vite), servicio web del compose: Dockerfile, nginx.conf y su README
    └─ backend/
@@ -911,9 +917,10 @@ Sal con `\q`.
          │  ├─ Audit/                Historial de auditoría: tabla, trigger y consulta (incluye Audit.Test)
          │  ├─ Documents/            Manejador de documentos (incluye Documents.Test)
          │  ├─ Notifications/        Bandeja de notificaciones, preferencias y cola de correos (incluye Notifications.Test)
-         │  └─ Permissions/          Gestión de permisos (incluye Permissions.Test)
+         │  └─ Permissions/          Gestión de permisos, con requisitos y adjuntos por permiso (incluye Permissions.Test)
          └─ Domain/
-            └─ Wheelby/              Módulo de negocio: vehículos, reservas y su máquina de estados
+            └─ Wheelby/              Módulo de negocio: vehículos, reservas y su máquina de estados, municipios
+                                     y los permisos de verificación y anfitrión
                └─ Wheelby.Test/      Pruebas del negocio, de rutas y de integración con permisos
 ```
 
