@@ -26,6 +26,7 @@ internal sealed class CreatePermissionRequestCommandHandler(
     IDocumentAccess? documents = null) : IRequestHandler<CreatePermissionRequestCommand, Guid>
 {
     internal const string AttachmentsField = "Attachments";
+    internal const string AcceptTermsField = "AcceptTerms";
 
     public async Task<Guid> Handle(CreatePermissionRequestCommand request, CancellationToken cancellationToken)
     {
@@ -34,6 +35,17 @@ internal sealed class CreatePermissionRequestCommandHandler(
             throw new BadRequestException($"El permiso '{request.PermissionCode}' no existe en el catálogo.");
 
         var definition = catalog.Find(request.PermissionCode);
+
+        // 2. RF-ANF-01: los permisos previos que pide la definición deben estar concedidos.
+        foreach (var prerequisite in definition?.PrerequisiteCodes ?? [])
+        {
+            if (await grants.ExistsAsync(currentUser.Id, prerequisite, cancellationToken))
+                continue;
+
+            var name = catalog.Find(prerequisite)?.DisplayName ?? prerequisite;
+            throw new ForbiddenException(
+                $"Primero debes completar: {name}.", PermissionErrorCodes.PrerequisiteMissing);
+        }
 
         // 3 y 4. Igual que antes.
         if (await requests.ExistsPendingAsync(currentUser.Id, request.PermissionCode, cancellationToken))
@@ -45,11 +57,17 @@ internal sealed class CreatePermissionRequestCommandHandler(
         // 5 a 8. Adjuntos: exactamente los que pide la definición, del propio usuario y del tipo admitido.
         var attachments = await CheckAttachmentsAsync(definition, request.Attachments ?? [], cancellationToken);
 
+        // 9. RF-ANF-01: si la definición tiene términos, hay que aceptarlos; se guarda la versión.
+        var termsVersion = definition?.TermsVersion;
+        if (termsVersion is not null && !request.AcceptTerms)
+            throw Invalid(AcceptTermsField, "Debes aceptar los términos de anfitrión.");
+
         var permissionRequest = PermissionRequest.Create(
             currentUser.Id,
             request.PermissionCode,
             clock.UtcNow,
-            attachments);
+            attachments,
+            termsVersion);
 
         await requests.AddAsync(permissionRequest, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
