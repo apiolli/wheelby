@@ -312,3 +312,64 @@ export function documentName(
 
 // "3f2a…": referencia corta de un id que no se puede resolver a un nombre.
 export const shortRef = (id: string) => `${id.slice(0, 4)}…`;
+
+// Nombre legible de la entidad, si se puede resolver sin otra petición: el usuario por su id,
+// el documento por el fileName del propio registro y la solicitud por su permiso.
+export function entityName(
+  entry: AuditEntry,
+  userLookup: UserLookup,
+): string | undefined {
+  switch (entry.entityType) {
+    case "User":
+      return userLookup(entry.entityId)?.fullName;
+    case "Document":
+      return documentName([entry], entry.entityId);
+    case "PermissionRequest":
+      return (
+        shortPermission(
+          entry.newValues.permissionCode ?? entry.oldValues.permissionCode,
+        ) || undefined
+      );
+    default:
+      return undefined;
+  }
+}
+
+const TIME_SHORT = new Intl.DateTimeFormat("es-DO", { timeStyle: "short" });
+const DAY_MONTH = new Intl.DateTimeFormat("es-DO", {
+  day: "numeric",
+  month: "short",
+});
+const localDayKey = (d: Date) =>
+  `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+// "hoy 2:32 p. m." o "29 nov 10:47 p. m." (con el año si no es el actual), en hora local.
+export function formatWhen(iso: string, now: number) {
+  const d = new Date(iso);
+  const today = new Date(now);
+  const time = TIME_SHORT.format(d);
+  if (localDayKey(d) === localDayKey(today)) return `hoy ${time}`;
+  const day = DAY_MONTH.format(d).replace(".", "");
+  const year =
+    d.getFullYear() !== today.getFullYear() ? ` ${d.getFullYear()}` : "";
+  return `${day}${year} ${time}`;
+}
+
+// "hace 1 min", "hace 2 h"…, para "Actualizado hace…".
+const RELATIVE = new Intl.RelativeTimeFormat("es-DO", { style: "short" });
+export function formatAgo(timestamp: number, now: number) {
+  const minutes = Math.max(0, Math.round((now - timestamp) / 60_000));
+  if (minutes < 1) return "hace un momento";
+  if (minutes < 60) return RELATIVE.format(-minutes, "minute");
+  return RELATIVE.format(-Math.round(minutes / 60), "hour");
+}
+
+// Parámetros de /admin/auditoria que son filtros (los que quita "Limpiar filtros").
+export const AUDIT_FILTER_PARAMS = [
+  "usuario",
+  "tipo",
+  "entidad",
+  "accion",
+  "desde",
+  "hasta",
+];
