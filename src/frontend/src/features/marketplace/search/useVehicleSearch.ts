@@ -9,12 +9,13 @@ export const SEARCH_PAGE_SIZE = 24;
 
 // Resultados con "Cargar más": cada página se agrega a las anteriores. Con otra moneda, la API
 // añade el precio convertido (o lo deja en null si la tasa no está disponible).
-export function useVehicleSearch({ from, to, currency }: SearchState) {
+export function useVehicleSearch({ from, to, currency, type }: SearchState) {
   const base = {
     from: dayStartIso(from),
     to: dayStartIso(to),
     pageSize: SEARCH_PAGE_SIZE,
     currency: currency === "DOP" ? undefined : currency,
+    type,
   };
   const query = useInfiniteQuery({
     queryKey: queryKeys.available({ ...base, infinite: true }),

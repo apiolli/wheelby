@@ -24,6 +24,8 @@ export interface AvailabilityQuery {
   page: number;
   pageSize: number;
   currency?: string;
+  // Filtros opcionales: solo se mandan con valor (axios omite los undefined).
+  type?: VehicleType;
 }
 
 export const searchAvailable = (q: AvailabilityQuery) =>

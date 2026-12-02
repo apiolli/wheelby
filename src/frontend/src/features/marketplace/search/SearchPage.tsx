@@ -12,8 +12,11 @@ import { Button } from "@/components/ui/button";
 import VehicleCard from "@/features/marketplace/catalog/components/VehicleCard";
 import { formatRangeWords } from "@/lib/format";
 import { ENTER, STAGGER_LIST } from "@/lib/motion";
-import type { Currency } from "@/lib/schemas";
+import { vehicleNoun } from "@/lib/labels";
+import { vehicleTypeSlug, type Currency } from "@/lib/schemas";
+import type { VehicleType } from "@/types/types";
 import FilterRow from "./components/FilterRow";
+import TypeBar from "./components/TypeBar";
 import { readSearch, vehicleHref } from "./params";
 import { useVehicleSearch } from "./useVehicleSearch";
 
@@ -21,7 +24,8 @@ export const RESULTS_GRID =
   "grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4";
 
 // Resultados de búsqueda: vehículos libres en las fechas de la URL. Filtros en la URL
-// (?desde=&hasta=&moneda=) para poder enlazar y volver atrás.
+// (?desde=&hasta=&moneda=&tipo=) para poder enlazar y volver atrás. Cambiar un filtro cambia la
+// consulta, así que los resultados vuelven a empezar desde la primera página.
 export default function SearchPage() {
   const [params, setParams] = useSearchParams();
   const search = readSearch(params);
@@ -37,6 +41,11 @@ export default function SearchPage() {
   };
   const setCurrency = (c: Currency) =>
     update({ moneda: c === "DOP" ? null : c });
+  const setType = (type: VehicleType | undefined) =>
+    update({ tipo: type ? vehicleTypeSlug(type) : null });
+  const clearAll = () =>
+    update({ desde: null, hasta: null, moneda: null, tipo: null });
+  const filtered = Boolean(search.type);
 
   const range = formatRangeWords(search.from, search.to);
 
@@ -44,6 +53,7 @@ export default function SearchPage() {
     <main className="px-gutter pt-6 pb-14">
       <m.header {...ENTER} className="mb-6 grid gap-4">
         <h1 className="sr-only">Resultados de búsqueda</h1>
+        <TypeBar value={search.type} onChange={setType} />
         <FilterRow
           search={search}
           onDates={(r) => update({ desde: r.from, hasta: r.to })}
@@ -51,17 +61,16 @@ export default function SearchPage() {
           onCurrency={setCurrency}
           datesOpen={datesOpen}
           onDatesOpenChange={setDatesOpen}
+          onType={setType}
+          onClearAll={clearAll}
         />
         <p className="text-[15px] font-semibold" aria-live="polite">
           {results.isPending ? (
             <Skeleton className="inline-block h-4 w-64 rounded-full align-middle" />
           ) : results.isError ? null : (
             <>
-              {results.total}{" "}
-              {results.total === 1
-                ? "vehículo disponible"
-                : "vehículos disponibles"}{" "}
-              {range}
+              {results.total} {vehicleNoun(search.type, results.total)}{" "}
+              {results.total === 1 ? "disponible" : "disponibles"} {range}
               {!search.hasDates && (
                 <span className="font-normal text-muted-foreground">
                   {" "}
@@ -92,6 +101,25 @@ export default function SearchPage() {
           onRetry={() => results.refetch()}
           className="max-w-160"
         />
+      ) : results.items.length === 0 && filtered ? (
+        <EmptyState
+          illustration={<CarIllustration className="w-37.5" />}
+          title="No hay vehículos con esos filtros."
+          text="Quita un filtro o prueba con otras fechas."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              {search.type && (
+                <Button
+                  variant="outline"
+                  className="rounded-full"
+                  onClick={() => setType(undefined)}
+                >
+                  Quitar tipo
+                </Button>
+              )}
+            </div>
+          }
+        />
       ) : results.items.length === 0 ? (
         <EmptyState
           illustration={<CarIllustration className="w-37.5" />}
@@ -114,7 +142,7 @@ export default function SearchPage() {
           transition={{ duration: 0.25 }}
         >
           <m.ul
-            key={`${search.from}-${search.to}-${search.currency}`}
+            key={`${search.from}-${search.to}-${search.currency}-${search.type}`}
             {...STAGGER_LIST}
             className={RESULTS_GRID}
           >

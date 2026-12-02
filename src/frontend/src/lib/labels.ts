@@ -108,3 +108,17 @@ export const VEHICLE_TYPE_ICON: Record<VehicleType, LucideIcon> = {
   Scooter: Scooter,
   Other: Car,
 };
+
+// Sustantivo para el contador ("12 motos disponibles"), en singular y plural.
+export const VEHICLE_TYPE_NOUN: Record<VehicleType, [string, string]> = {
+  Car: ["auto", "autos"],
+  Motorcycle: ["moto", "motos"],
+  Bicycle: ["bicicleta", "bicicletas"],
+  Scooter: ["scooter", "scooters"],
+  Other: ["vehículo", "vehículos"],
+};
+
+export const vehicleNoun = (type: VehicleType | undefined, count: number) =>
+  (type ? VEHICLE_TYPE_NOUN[type] : (["vehículo", "vehículos"] as const))[
+    count === 1 ? 0 : 1
+  ];

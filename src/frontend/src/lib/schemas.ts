@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { VehicleType } from "@/types/types";
 import { PASSWORD_RULES } from "./password";
 
 // Validaciones de formularios y de parámetros de URL, en un solo lugar. Los mensajes son los que
@@ -170,7 +171,34 @@ export function parseCatalogParams(params: URLSearchParams) {
     currency,
     page,
     custom: range.success,
+    ...parseVehicleFilters(params),
   };
+}
+
+// Tipo de vehículo en la URL con slugs en español (?tipo=moto) ↔ valor de la API.
+export const VEHICLE_TYPE_SLUGS = {
+  auto: "Car",
+  moto: "Motorcycle",
+  bicicleta: "Bicycle",
+  scooter: "Scooter",
+  otro: "Other",
+} as const satisfies Record<string, VehicleType>;
+export type VehicleTypeSlug = keyof typeof VEHICLE_TYPE_SLUGS;
+
+export const vehicleTypeSlug = (type: VehicleType) =>
+  (Object.keys(VEHICLE_TYPE_SLUGS) as VehicleTypeSlug[]).find(
+    (slug) => VEHICLE_TYPE_SLUGS[slug] === type,
+  )!;
+
+// Filtros del catálogo y de la búsqueda (?tipo=). Un valor inválido se ignora sin error, igual
+// que la moneda.
+export function parseVehicleFilters(params: URLSearchParams): {
+  type: VehicleType | undefined;
+} {
+  const slug = z
+    .enum(Object.keys(VEHICLE_TYPE_SLUGS) as [VehicleTypeSlug])
+    .safeParse(params.get("tipo"));
+  return { type: slug.success ? VEHICLE_TYPE_SLUGS[slug.data] : undefined };
 }
 
 export const pageParam = (params: URLSearchParams, key = "pagina") =>
