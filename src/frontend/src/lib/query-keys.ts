@@ -25,6 +25,9 @@ export const queryKeys = {
       ? (["reservations", "mine", as] as const)
       : (["reservations", "mine", as, page] as const),
   myRequests: ["permissions", "mine"] as const,
+  // T4: catálogo con requisitos y permisos concedidos. Todo cuelga de ["permissions"].
+  permissionCatalog: ["permissions", "catalog"] as const,
+  myPermissions: ["permissions", "granted"] as const,
   myVehicles: (page?: number) =>
     page === undefined
       ? (["vehicles", "mine"] as const)
