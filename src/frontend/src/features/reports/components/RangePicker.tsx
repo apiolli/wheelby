@@ -16,6 +16,7 @@ import {
   formatDayRange,
   PRESET_LABEL,
   presetRange,
+  todayUtc,
   useDayRange,
   type RangeConfig,
 } from "../range";
@@ -101,7 +102,12 @@ export default function RangePicker({
               min={CALENDAR_MIN}
               months={wide ? 2 : 1}
               autoFocus
+              initialDay={todayUtc()}
+              allowSingleDay
             />
+            <p className="mt-3 text-[12.5px] text-muted-foreground">
+              Toca dos veces un día para elegir solo ese día.
+            </p>
             <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4">
               <p
                 className="text-[13.5px] text-muted-foreground"

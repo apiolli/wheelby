@@ -24,6 +24,11 @@ interface RangeCalendarProps {
   months?: 1 | 2;
   // Para recibir el foco al abrir el popover.
   autoFocus?: boolean;
+  // Día que se muestra (y enfoca) al abrir si no hay rango elegido. Por defecto, min.
+  initialDay?: string;
+  // El segundo clic en el MISMO día cierra el rango con from = to. Apagado por defecto: en la
+  // búsqueda del catálogo una reserva necesita al menos un día entre recogida y devolución.
+  allowSingleDay?: boolean;
   className?: string;
 }
 
@@ -77,10 +82,14 @@ export default function RangeCalendar({
   blocked = new Set(),
   months = 1,
   autoFocus,
+  initialDay,
+  allowSingleDay = false,
   className,
 }: RangeCalendarProps) {
-  const [visible, setVisible] = useState(() => monthOf(value.from ?? min));
-  const [focused, setFocused] = useState(value.from ?? min);
+  const [visible, setVisible] = useState(() =>
+    monthOf(value.from ?? initialDay ?? min),
+  );
+  const [focused, setFocused] = useState(value.from ?? initialDay ?? min);
   const [hovered, setHovered] = useState<string | null>(null);
   const cells = useRef(new Map<string, HTMLButtonElement>());
   const keyboard = useRef(Boolean(autoFocus));
@@ -106,6 +115,10 @@ export default function RangeCalendar({
 
   const select = (day: string) => {
     if (isDisabled(day)) return;
+    if (allowSingleDay && choosingEnd && day === from) {
+      onChange({ from, to: day });
+      return;
+    }
     if (!choosingEnd || day <= from || hasBlockedBetween(blocked, from, day))
       onChange({ from: day, to: null });
     else onChange({ from, to: day });
