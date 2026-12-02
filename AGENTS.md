@@ -2,13 +2,7 @@
 
 Documento de traspaso para cualquier agente que trabaje en este repositorio. Léelo completo antes de tocar código. Si algo de aquí contradice al código, manda el código: verifícalo y **avísale al estudiante**. El agente no edita este archivo (sección 2.3), salvo con un permiso explícito del estudiante para una tarea concreta.
 
-> **Tarea actual: Ajustes de diciembre.** Cuatro tareas, una rama y un PR cada una, en este orden:
-> 1. T2, `docs/ajustes-diciembre/t2-cache-por-sesion.md` (rama `fix/cache-por-sesion`)
-> 2. T5, `docs/ajustes-diciembre/t5-eliminar-notificaciones.md` (rama `feature/eliminar-notificaciones`)
-> 3. T3, `docs/ajustes-diciembre/t3-municipios.md` (rama `feature/municipios`)
-> 4. T4, `docs/ajustes-diciembre/t4-verificacion-y-anfitriones.md` (rama `feature/verificacion-y-anfitriones`)
->
-> Cada tarea empieza desde `main` con la anterior ya fusionada. Bitácora: `docs/bitacora-ajustes-diciembre.md`.
+> **Tarea actual: ninguna.** Los ajustes de diciembre están cerrados; ver `docs/bitacora-ajustes-diciembre.md`.
 
 Estado al 1 de diciembre de 2026, sobre `main` en `cd0eb90`.
 
@@ -173,7 +167,7 @@ docker build --target test .                  # sin instalar .NET
 cd src/backend && dotnet test                 # con el SDK de .NET 10
 ```
 
-Estado actual: **537 pruebas** en verde (AccessControl 17, Audit 74, Documents 48, Notifications 74, Permissions 100, Wheelby 224) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
+Estado actual: **560 pruebas** en verde (AccessControl 17, Audit 74, Documents 48, Notifications 74, Permissions 119, Wheelby 228) y **0 warnings** en Debug y en Release. Mantén ambos en cero: los warnings se corrigen en su origen, no se silencian.
 
 Convenciones de las pruebas:
 
@@ -206,6 +200,7 @@ Después de `practica-4` entraron a `main` (ninguna práctica lo evaluó todaví
 - la limpieza de la caché de TanStack Query al cambiar de sesión (T2, ajustes de diciembre);
 - eliminar notificaciones leídas, una o todas (`DELETE /notifications/{id}` y `/notifications/read`, T5);
 - el catálogo de 158 municipios (`GET /cities`), la ciudad obligatoria del catálogo al publicar y la normalización al arrancar (T3);
+- la verificación de cuenta obligatoria para reservar (`wheelby.reserve-vehicle`, cédula y licencia), los requisitos de anfitrión (verificación, matrícula y términos `anfitrion-2026-12`), los adjuntos en las solicitudes de permiso y la página `/politicas` (T4).
 
 ---
 
@@ -254,6 +249,9 @@ Ordenados por prioridad sugerida.
 - **Las pruebas de rutas comparan la lista exacta del grupo** (por ejemplo `RF_NOT_04_rutas_de_notificaciones_exigen_sesion`). Una ruta nueva en un grupo existente rompe esa prueba previa: hay que pedir permiso para agregarla a la lista antes de empezar.
 - **La ciudad del vehículo sale de `DominicanMunicipalities`.** Se valida en los validadores (no en `Vehicle.Create`, por pruebas de dominio antiguas) y se guarda el nombre oficial. Comparar siempre con `Normalize` (sin tildes ni mayúsculas).
 - **Un validador nuevo también corre en las pruebas de integración** (`PermissionsIntegrationTests` usa MediatR con `ValidationBehavior`). Un campo que pasa a ser obligatorio rompe las pruebas que envían el comando sin él, aunque esperen un 403: la validación corre antes que el permiso. Revísalas antes de empezar.
+- **Un permiso con requisitos se declara en su `IPermissionDefinition`** (`PrerequisiteCodes`, `RequiredAttachments`, `TermsVersion`); el Core no conoce Wheelby. Al agregar una dependencia a un handler con pruebas existentes, solo se edita el constructor de esas pruebas y se lista en el PR.
+- **Una dependencia nueva de un handler va opcional y al final** (`IDocumentAccess? documents = null`) si las pruebas previas pasan parámetros por posición. Si va en medio, se rompen pruebas que ni siquiera usan la dependencia (T4: las de notificaciones de Permissions).
+- **`dotnet restore` dentro de `docker build` puede fallar por un DNS pasajero** (`NU1301 ... Name or service not known (api.nuget.org:443)`). Antes de buscar la causa en el código, repite el comando.
 
 ---
 
