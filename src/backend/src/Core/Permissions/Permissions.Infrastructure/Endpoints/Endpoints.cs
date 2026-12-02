@@ -6,7 +6,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Permissions.Application.Features.ApprovePermissionRequest;
 using Permissions.Application.Features.PermissionRequestsReport;
+using Permissions.Application.Common;
+using Permissions.Application.DTOs;
 using Permissions.Application.Features.CreatePermissionRequest;
+using Permissions.Application.Features.DescribePermissionRequests;
+using Permissions.Application.Features.GetPermissionCatalog;
+using Permissions.Application.Features.ListMyPermissions;
 using Permissions.Application.Features.ExecuteDemoAction;
 using Permissions.Application.Features.ListMyRequests;
 using Permissions.Application.Features.ListPendingRequests;
@@ -65,9 +70,15 @@ public static class PermissionsEndpoints
             int? pageSize,
             ISender sender,
             CancellationToken ct)
-            => Results.Ok(await sender.Send(
-                new ListMyRequestsQuery(page ?? 1, pageSize ?? 20),
-                ct)));
+            => Results.Ok(await DescribeAsync(
+                sender, await sender.Send(new ListMyRequestsQuery(page ?? 1, pageSize ?? 20), ct), ct)));
+
+        // RF-VER-04: el catálogo con los requisitos de cada permiso, y los concedidos al usuario.
+        permissions.MapGet("/catalog", async (ISender sender, CancellationToken ct)
+            => Results.Ok(await sender.Send(new GetPermissionCatalogQuery(), ct)));
+
+        permissions.MapGet("/mine", async (ISender sender, CancellationToken ct)
+            => Results.Ok(await sender.Send(new ListMyPermissionsQuery(), ct)));
 
         permissions.MapPost("/demo-action", async (ISender sender, CancellationToken ct)
             => Results.Ok(await sender.Send(new ExecuteDemoActionCommand(), ct)));
@@ -86,9 +97,8 @@ public static class PermissionsEndpoints
             int? pageSize,
             ISender sender,
             CancellationToken ct)
-            => Results.Ok(await sender.Send(
-                new ListPendingRequestsQuery(page ?? 1, pageSize ?? 20),
-                ct)));
+            => Results.Ok(await DescribeAsync(
+                sender, await sender.Send(new ListPendingRequestsQuery(page ?? 1, pageSize ?? 20), ct), ct)));
 
         admin.MapPost("/requests/{id:guid}/approve", async (
             Guid id,
@@ -112,6 +122,12 @@ public static class PermissionsEndpoints
 
     // RF-VER-01 y RF-ANF-01: attachments y acceptTerms son opcionales; un permiso sin requisitos
     // se pide como antes, solo con permissionCode.
+    // RF-VER-03: la misma página, con nombre visible, adjuntos y términos.
+    private static async Task<PagedResult<PermissionRequestDTO>> DescribeAsync(
+        ISender sender, PagedResult<PermissionRequestSummaryDTO> page, CancellationToken ct)
+        => new(await sender.Send(new DescribePermissionRequestsQuery(page.Items), ct),
+            page.Page, page.PageSize, page.TotalItems);
+
     private sealed record CreatePermissionRequestRequest(
         string PermissionCode,
         IReadOnlyList<AttachmentRequest>? Attachments = null,

@@ -36,6 +36,8 @@ public static class DependencyInjection
 
         services.AddScoped<IPermissionRequestRepository, PermissionRequestRepository>();
         services.AddScoped<IPermissionGrantRepository, PermissionGrantRepository>();
+        services.AddScoped<IPermissionGrantReadStore, PermissionGrantRepository>();
+        services.AddScoped<IPermissionRequestExtrasStore, PermissionRequestExtrasStore>();
         services.AddScoped<IPermissionRequestReadStore, PermissionRequestReadStore>();
         services.AddScoped<IPermissionRequestReportStore, PermissionRequestReportStore>();
         services.AddScoped<IPermissionsUnitOfWork, PermissionsUnitOfWork>();
@@ -55,7 +57,8 @@ public static class DependencyInjection
         services.AddScoped<IPermissionRequestNotifier>(sp => new PermissionRequestNotifier(
             sp.GetService<INotificationPublisher>(),
             sp.GetService<IUserDirectory>(),
-            sp.GetRequiredService<ILogger<PermissionRequestNotifier>>()));
+            sp.GetRequiredService<ILogger<PermissionRequestNotifier>>(),
+            sp.GetRequiredService<IPermissionCatalog>()));
 
         return services;
     }

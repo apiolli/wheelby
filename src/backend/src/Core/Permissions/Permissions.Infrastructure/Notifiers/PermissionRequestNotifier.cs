@@ -12,20 +12,38 @@ namespace Permissions.Infrastructure.Notifiers;
 internal sealed class PermissionRequestNotifier(
     INotificationPublisher? publisher,
     IUserDirectory? users,
-    ILogger<PermissionRequestNotifier> logger) : IPermissionRequestNotifier
+    ILogger<PermissionRequestNotifier> logger,
+    // RF-VER-06: opcional y al final; sin catálogo (pruebas previas) los textos son los de siempre.
+    IPermissionCatalog? catalog = null) : IPermissionRequestNotifier
 {
+    // RF-VER-06: el nombre visible del permiso, o null si la definición no tiene uno propio
+    // (entonces se usa el texto de siempre, con el código).
+    private string? DisplayNameOf(PermissionRequest request)
+    {
+        var definition = catalog?.Find(request.PermissionCode);
+        return definition is not null && definition.DisplayName != definition.Code ? definition.DisplayName : null;
+    }
+
     public Task RequestCreatedAsync(PermissionRequest request, CancellationToken cancellationToken)
         => SafelyAsync(request, async p =>
         {
             var requester = users is null ? null : await users.GetContactAsync(request.RequesterId, cancellationToken);
             var requesterName = requester?.FullName ?? "Un usuario";
 
-            var message = new NotificationMessage(
-                NotificationTypes.PermissionRequestCreated,
-                "Nueva solicitud de permiso",
-                $"{requesterName} solicitó el permiso {request.PermissionCode}. " +
-                "Revísala en Gestión de permisos para aprobarla o rechazarla.",
-                request.Id);
+            var name = DisplayNameOf(request);
+            var message = name is null
+                ? new NotificationMessage(
+                    NotificationTypes.PermissionRequestCreated,
+                    "Nueva solicitud de permiso",
+                    $"{requesterName} solicitó el permiso {request.PermissionCode}. " +
+                    "Revísala en Gestión de permisos para aprobarla o rechazarla.",
+                    request.Id)
+                : new NotificationMessage(
+                    NotificationTypes.PermissionRequestCreated,
+                    $"Nueva solicitud: {name}",
+                    $"{requesterName} envió una solicitud de {name}. " +
+                    "Revisa sus documentos en Gestión de permisos para aprobarla o rechazarla.",
+                    request.Id);
 
             // CA-NOT-01.3: un Administrador que solicita no se notifica a sí mismo.
             await p.PublishToAdministratorsAsync(message, [request.RequesterId], cancellationToken);
@@ -33,21 +51,33 @@ internal sealed class PermissionRequestNotifier(
 
     public Task RequestApprovedAsync(PermissionRequest request, CancellationToken cancellationToken)
         => SafelyAsync(request, p => p.PublishAsync(
-            new NotificationMessage(
-                NotificationTypes.PermissionRequestApproved,
-                "Tu solicitud de permiso fue aprobada",
-                $"Tu solicitud del permiso {request.PermissionCode} fue aprobada. Ya puedes usarlo.",
-                request.Id),
+            DisplayNameOf(request) is { } name
+                ? new NotificationMessage(
+                    NotificationTypes.PermissionRequestApproved,
+                    $"Solicitud aprobada: {name}",
+                    $"Tu solicitud de {name} fue aprobada. Ya puedes usarla.",
+                    request.Id)
+                : new NotificationMessage(
+                    NotificationTypes.PermissionRequestApproved,
+                    "Tu solicitud de permiso fue aprobada",
+                    $"Tu solicitud del permiso {request.PermissionCode} fue aprobada. Ya puedes usarlo.",
+                    request.Id),
             [request.RequesterId],
             cancellationToken));
 
     public Task RequestRejectedAsync(PermissionRequest request, CancellationToken cancellationToken)
         => SafelyAsync(request, p => p.PublishAsync(
-            new NotificationMessage(
-                NotificationTypes.PermissionRequestRejected,
-                "Tu solicitud de permiso fue rechazada",
-                $"Tu solicitud del permiso {request.PermissionCode} fue rechazada.\n\nMotivo: {request.RejectionReason}",
-                request.Id),
+            DisplayNameOf(request) is { } name
+                ? new NotificationMessage(
+                    NotificationTypes.PermissionRequestRejected,
+                    $"Solicitud rechazada: {name}",
+                    $"Tu solicitud de {name} fue rechazada. Puedes corregirla y enviarla otra vez.\n\nMotivo: {request.RejectionReason}",
+                    request.Id)
+                : new NotificationMessage(
+                    NotificationTypes.PermissionRequestRejected,
+                    "Tu solicitud de permiso fue rechazada",
+                    $"Tu solicitud del permiso {request.PermissionCode} fue rechazada.\n\nMotivo: {request.RejectionReason}",
+                    request.Id),
             [request.RequesterId],
             cancellationToken));
 
