@@ -51,7 +51,10 @@ public static class PermissionsEndpoints
             CancellationToken ct) =>
         {
             var id = await sender.Send(
-                new CreatePermissionRequestCommand(request.PermissionCode),
+                new CreatePermissionRequestCommand(
+                    request.PermissionCode,
+                    request.Attachments?.Select(a => new PermissionAttachmentInput(a.Key ?? "", a.DocumentId)).ToList(),
+                    request.AcceptTerms ?? false),
                 ct);
 
             return Results.Json(new { id }, statusCode: StatusCodes.Status201Created);
@@ -107,6 +110,13 @@ public static class PermissionsEndpoints
         });
     }
 
-    private sealed record CreatePermissionRequestRequest(string PermissionCode);
+    // RF-VER-01 y RF-ANF-01: attachments y acceptTerms son opcionales; un permiso sin requisitos
+    // se pide como antes, solo con permissionCode.
+    private sealed record CreatePermissionRequestRequest(
+        string PermissionCode,
+        IReadOnlyList<AttachmentRequest>? Attachments = null,
+        bool? AcceptTerms = null);
+
+    private sealed record AttachmentRequest(string? Key, Guid DocumentId);
     private sealed record RejectPermissionRequestRequest(string? Reason);
 }
