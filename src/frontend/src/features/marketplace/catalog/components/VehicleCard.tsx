@@ -9,9 +9,16 @@ import {
 } from "@/components/ui/tooltip";
 import VehicleImage from "@/features/marketplace/vehicle/VehicleImage";
 import { formatPrice } from "@/lib/format";
+import { VEHICLE_TYPE_ICON, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { STAGGER_ITEM } from "@/lib/motion";
 import type { Vehicle } from "@/types/types";
-import { daysLabel, rateHint, vehicleName, vehiclePrice } from "../vehicle";
+import {
+  daysLabel,
+  rateHint,
+  vehicleName,
+  vehiclePrice,
+  vehicleTypeCity,
+} from "../vehicle";
 
 interface VehicleCardProps {
   vehicle: Vehicle;
@@ -23,7 +30,8 @@ interface VehicleCardProps {
   imageUrl?: string | null;
 }
 
-// Tarjeta del catálogo: ilustración 4:3 y, debajo, marca y modelo, año y precio. La placa no se
+// Tarjeta del catálogo: ilustración 4:3 con el tipo y el año y, debajo, marca y modelo, tipo y
+// ciudad, y precio. La placa no se
 // muestra a otros usuarios. Toda la tarjeta es un enlace (el del título se estira encima), salvo
 // el ícono de la tasa, que abre su tooltip.
 export default function VehicleCard({
@@ -34,6 +42,7 @@ export default function VehicleCard({
 }: VehicleCardProps) {
   const price = vehiclePrice(vehicle);
   const name = vehicleName(vehicle);
+  const TypeIcon = VEHICLE_TYPE_ICON[vehicle.type];
 
   return (
     <m.li {...STAGGER_ITEM} className="group/card relative min-w-0">
@@ -45,7 +54,14 @@ export default function VehicleCard({
           src={imageUrl}
           className="transition-transform duration-500 ease-out group-hover/card:scale-[1.03]"
         />
-        <span className="absolute top-2.5 left-2.5 rounded-full bg-background/95 px-2.5 py-1 text-[11.5px] font-bold shadow-xs">
+        <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-background/95 py-1 pr-2.5 pl-2 text-[11.5px] font-bold shadow-xs">
+          <span
+            role="img"
+            aria-label={`Tipo: ${VEHICLE_TYPE_LABEL[vehicle.type]}`}
+            className="grid place-items-center"
+          >
+            <TypeIcon className="size-3.5" strokeWidth={2} />
+          </span>
           {vehicle.year}
         </span>
       </div>
@@ -60,7 +76,9 @@ export default function VehicleCard({
             {name}
           </Link>
         </h3>
-        <p className="mt-px text-muted-foreground">{vehicle.year}</p>
+        <p className="mt-px truncate text-muted-foreground">
+          {vehicleTypeCity(vehicle)}
+        </p>
         <p className="mt-1.5 flex items-center gap-1">
           <strong className="font-bold">{price.approx ?? price.dop}</strong>
           <span>por día</span>

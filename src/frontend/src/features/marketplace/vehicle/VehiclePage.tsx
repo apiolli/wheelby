@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   CreditCard,
   Hash,
+  MapPin,
   Search,
 } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -29,7 +30,8 @@ import { features } from "@/lib/features";
 import { formatDayShort, formatMonthYear, formatPrice } from "@/lib/format";
 import { ENTER } from "@/lib/motion";
 import { isAdmin, useSession } from "@/stores/session.store";
-import { approxPrice, vehicleName } from "../catalog/vehicle";
+import { VEHICLE_TYPE_ICON, VEHICLE_TYPE_LABEL } from "@/lib/labels";
+import { approxPrice, vehicleName, vehicleTypeCity } from "../catalog/vehicle";
 import { readSearch, searchQueryString } from "../search/params";
 import { useBlockedDays } from "./availability";
 import { AdminNotice, OwnVehicleNotice } from "./components/PanelNotices";
@@ -108,6 +110,14 @@ export default function VehiclePage() {
     { icon: Car, label: "Marca", value: vehicle.brand },
     { icon: CarFront, label: "Modelo", value: vehicle.model },
     { icon: CalendarDays, label: "Año", value: String(vehicle.year) },
+    {
+      icon: VEHICLE_TYPE_ICON[vehicle.type],
+      label: "Tipo",
+      value: VEHICLE_TYPE_LABEL[vehicle.type],
+    },
+    ...(vehicle.city?.trim()
+      ? [{ icon: MapPin, label: "Ciudad", value: vehicle.city.trim() }]
+      : []),
     // La placa solo la ve el dueño.
     ...(own ? [{ icon: Hash, label: "Placa", value: vehicle.plate }] : []),
   ];
@@ -149,6 +159,9 @@ export default function VehiclePage() {
               <h1 className="text-[26px] leading-tight font-bold tracking-tight md:text-[30px]">
                 {name}, {vehicle.year}
               </h1>
+              <p className="mt-1 text-[15px] font-semibold">
+                {vehicleTypeCity(vehicle)} · {vehicle.year}
+              </p>
               <p className="mt-1 text-[14.5px] text-muted-foreground first-letter:uppercase">
                 Publicado en {formatMonthYear(vehicle.createdAt)}
               </p>

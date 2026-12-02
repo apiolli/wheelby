@@ -97,6 +97,7 @@ export function VehicleDetailSkeleton() {
         <div className="grid content-start gap-6">
           <Skeleton className="aspect-16/10 rounded-[20px]" />
           <Skeleton className="h-8 w-2/3 rounded-full" />
+          <Skeleton className="h-4 w-1/4 rounded-full" />
           <Skeleton className="h-4 w-1/3 rounded-full" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[0, 1, 2].map((i) => (
