@@ -1,15 +1,21 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import { Check, CheckCheck, Inbox, Mail, RotateCw } from "lucide-react";
+import { Check, CheckCheck, Inbox, Mail, RotateCw, Trash2 } from "lucide-react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { cn } from "cn";
 
 import { listNotifications } from "@/api/notifications.api";
+import ConfirmAction from "@/components/custom/ConfirmAction";
 import EmptyState from "@/components/custom/EmptyState";
 import { SectionError } from "@/components/custom/ErrorStates";
 import Pagination from "@/components/custom/Pagination";
 import { Loading, Skeleton } from "@/components/custom/Skeletons";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { ENTER, SEGMENT_SPRING } from "@/lib/motion";
 import {
   dayKey,
@@ -24,6 +30,8 @@ import {
 } from "@/lib/schemas";
 import type { Notification } from "@/types/types";
 import NotificationIcon from "./components/NotificationIcon";
+import { useDeleteNotification } from "./hooks/useDeleteNotification";
+import { useDeleteReadNotifications } from "./hooks/useDeleteReadNotifications";
 import { useMarkNotificationRead } from "./hooks/useMarkNotificationRead";
 import { useNotificationsPreview } from "./hooks/useNotificationsPreview";
 
@@ -63,8 +71,12 @@ export default function NotificationsPage() {
   });
 
   const unread = list.data?.unreadCount ?? preview.data?.unreadCount;
+  // "Eliminar leídas" solo donde puede haber leídas, y si la página muestra alguna.
+  const canDeleteRead =
+    filter !== "no-leidas" && !!list.data?.items.some((n) => n.isRead);
 
-  // Al marcar la última de una página de "No leídas", se vuelve a la anterior.
+  // Al marcar la última de una página de "No leídas", o al eliminar la última de una página,
+  // se vuelve a la anterior.
   if (list.data && list.data.items.length === 0 && page > 1) {
     const back = new URLSearchParams(params);
     if (page - 1 <= 1) back.delete("pagina");
@@ -86,7 +98,10 @@ export default function NotificationsPage() {
               segundos.
             </p>
           </div>
-          <FilterTabs current={filter} unread={unread} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <FilterTabs current={filter} unread={unread} />
+            {canDeleteRead && <DeleteReadButton />}
+          </div>
         </m.header>
 
         {list.isPending ? (
@@ -130,6 +145,26 @@ export default function NotificationsPage() {
         )}
       </div>
     </main>
+  );
+}
+
+// RF-NOT-14: borra todas las leídas del usuario, no solo las de esta página. Las no leídas y
+// la campana no cambian.
+function DeleteReadButton() {
+  const removeRead = useDeleteReadNotifications();
+  return (
+    <ConfirmAction
+      trigger={
+        <Button variant="outline" size="sm" className="rounded-full">
+          <Trash2 /> Eliminar leídas
+        </Button>
+      }
+      title="¿Eliminar las notificaciones leídas?"
+      description="Se borrarán de forma permanente. No se puede deshacer."
+      confirmLabel="Eliminar"
+      destructive
+      onConfirm={() => removeRead.mutateAsync()}
+    />
   );
 }
 
@@ -244,6 +279,7 @@ function NotificationRow({ notification: n }: { notification: Notification }) {
   const reduce = useReducedMotion();
   const to = notificationDestination(n);
   const markRead = useMarkNotificationRead();
+  const remove = useDeleteNotification();
   // Se marca antes de navegar, aunque el destino luego responda 403 o 404.
   const open = () => {
     if (!n.isRead) markRead.mutate(n);
@@ -309,6 +345,30 @@ function NotificationRow({ notification: n }: { notification: Notification }) {
           </Button>
         )}
       </div>
+      {n.isRead && (
+        // RF-NOT-14: solo las leídas. Por encima del ::after del enlace, para que el clic no
+        // navegue ni marque nada.
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Eliminar notificación"
+                className="relative z-10 -my-1 -mr-2 shrink-0 self-center rounded-full text-muted-foreground hover:text-destructive"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  remove.mutate(n.id);
+                }}
+                disabled={remove.isPending && remove.variables === n.id}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            }
+          />
+          <TooltipContent>Eliminar</TooltipContent>
+        </Tooltip>
+      )}
     </m.li>
   );
 }
