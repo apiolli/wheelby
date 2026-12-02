@@ -5,4 +5,5 @@ public static class NotificationErrorCodes
 {
     public const string NotificationNotFound = "notification.not-found";
     public const string EmailNotFound = "notification.email-not-found";
+    public const string NotificationUnread = "notification.unread";
 }

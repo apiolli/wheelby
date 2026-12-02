@@ -37,6 +37,8 @@ public sealed class NotificationEndpointRouteTests
         Assert.Equal(
             new[]
             {
+                "DELETE /notifications/read",
+                "DELETE /notifications/{id:guid}",
                 "GET /notifications",
                 "GET /notifications/preferences",
                 "POST /notifications/{id:guid}/read",

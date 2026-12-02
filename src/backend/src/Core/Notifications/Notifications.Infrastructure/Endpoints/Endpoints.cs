@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Notifications.Application.Features.DeleteNotification;
+using Notifications.Application.Features.DeleteReadNotifications;
 using Notifications.Application.Features.GetQueuedEmail;
 using Notifications.Application.Features.ListMyNotifications;
 using Notifications.Application.Features.ListQueuedEmails;
@@ -43,6 +45,16 @@ public static class NotificationsEndpoints
             await sender.Send(new MarkNotificationAsReadCommand(id), ct);
             return Results.NoContent();
         });
+
+        // RF-NOT-14: solo leídas y solo propias. La restricción :guid evita que "read" choque con {id}.
+        inbox.MapDelete("/{id:guid}", async (Guid id, [FromServices] ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new DeleteNotificationCommand(id), ct);
+            return Results.NoContent();
+        });
+
+        inbox.MapDelete("/read", async ([FromServices] ISender sender, CancellationToken ct)
+            => Results.Ok(await sender.Send(new DeleteReadNotificationsCommand(), ct)));
 
         inbox.MapGet("/preferences", async ([FromServices] ISender sender, CancellationToken ct)
             => Results.Ok(await sender.Send(new GetMyPreferencesQuery(), ct)));
