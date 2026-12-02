@@ -1,3 +1,4 @@
+using System.Globalization;
 using AccessControl.Contracts;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -33,6 +34,7 @@ using Wheelby.Application.Features.SearchAvailableVehicles;
 using Wheelby.Application.Features.StartRental;
 using Wheelby.Application.Features.PublishVehicle;
 using Wheelby.Application.Features.VehicleRevenueReport;
+using Wheelby.Domain.Locations;
 using Wheelby.Domain.Reservations;
 using Wheelby.Domain.Vehicles;
 
@@ -43,10 +45,29 @@ public static class WheelbyEndpoints
 {
     public static IEndpointRouteBuilder MapWheelbyEndpoints(this IEndpointRouteBuilder app)
     {
+        MapCatalogEndpoints(app);
         MapMemberEndpoints(app);
         MapAdminEndpoints(app);
         MapReportEndpoints(app);
         return app;
+    }
+
+    // RF-CAT-06: los 158 municipios, sin sesión. El catálogo no cambia: se ordena una vez y el
+    // navegador puede guardarlo un día.
+    private static readonly IReadOnlyList<MunicipalityDTO> Cities = DominicanMunicipalities.All
+        .Select(m => new MunicipalityDTO(m.Name, m.Province))
+        .OrderBy(m => m.Name, StringComparer.Create(new CultureInfo("es-DO"), ignoreCase: true))
+        .ToList();
+
+    private static void MapCatalogEndpoints(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/cities", (HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "public, max-age=86400";
+            return Results.Ok(Cities);
+        })
+        .WithTags("Catalog")
+        .AllowAnonymous();
     }
 
     // RF-REP-02: los dos roles entran (el Administrador también, aunque no use /vehicles).

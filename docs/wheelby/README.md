@@ -24,8 +24,9 @@ Un Estándar **no** puede publicar hasta que un Administrador le apruebe el perm
 
 | Ruta | Grupo y política | Qué hace |
 | ---- | ---------------- | -------- |
-| `POST /vehicles` | `/vehicles`, `RequireStandard` | F1: publica un vehículo. 201 con `{ "id" }`. `type` (por defecto `Car`), `city` y `description` son opcionales. |
-| `GET /vehicles/available?from=&to=&page=&pageSize=&currency=&city=&type=` | `/vehicles`, `RequireStandard` | F2: lista vehículos activos disponibles, paginados. 200. `currency` (opcional) convierte los precios, que están en DOP. `city` (sin distinguir mayúsculas) y `type` (`Car`, `Motorcycle`, `Bicycle`, `Scooter`, `Other`) filtran. |
+| `GET /cities` | Sin grupo, anónima | RF-CAT-06: los 158 municipios `{ name, province }`, ordenados por nombre. 200, con `Cache-Control: public, max-age=86400`. |
+| `POST /vehicles` | `/vehicles`, `RequireStandard` | F1: publica un vehículo. 201 con `{ "id" }`. `city` es obligatoria y debe ser un municipio (sin tildes ni mayúsculas, o un alias); se guarda el nombre oficial. `type` (por defecto `Car`) y `description` son opcionales. |
+| `GET /vehicles/available?from=&to=&page=&pageSize=&currency=&city=&type=` | `/vehicles`, `RequireStandard` | F2: lista vehículos activos disponibles, paginados. 200. `currency` (opcional) convierte los precios, que están en DOP. `city` (un municipio o alias; una ciudad desconocida da 400) y `type` (`Car`, `Motorcycle`, `Bicycle`, `Scooter`, `Other`) filtran. |
 | `GET /vehicles/mine?page=&pageSize=` | `/vehicles`, `RequireStandard` | Vehículos publicados por el anfitrión autenticado, paginados. 200. |
 | `GET /vehicles/{id}` | `/vehicles`, `RequireStandard` | Ficha del vehículo. 200, o 404 con `code: "vehicle.not-found"`. |
 | `GET /vehicles/{id}/availability?from=&to=` | `/vehicles`, `RequireStandard` | Rangos bloqueados (`Confirmed` e `InProgress`) que tocan `[from, to)`, ordenados por inicio. 200. Rango máximo 366 días. |
@@ -39,7 +40,7 @@ Un Estándar **no** puede publicar hasta que un Administrador le apruebe el perm
 | `POST /reservations/{id}/cancel` | `/reservations`, `RequireStandard` | F5: cancela una reserva (`{ "reason": "..." }`, máximo 500 caracteres; más largo da 400, hallazgo H5 de la Asignación 3). 204. |
 | `GET /admin/reservations?status=&page=&pageSize=` | `/admin/reservations`, `RequireAdministrator` | F6: lista todas las reservas, opcionalmente filtradas por estado. 200. |
 | `GET /admin/reservations/{id}` | `/admin/reservations`, `RequireAdministrator` | Detalle de cualquier reserva para el Administrador. |
-| `PUT /vehicles/{id}` | `/vehicles`, `RequireStandard` | Edita el vehículo (solo el dueño). Cuerpo: `brand`, `model`, `year`, `plate`, `pricePerDay`, `type`, `city`, `description`. 204. Placa repetida → 409. El precio nuevo no cambia reservas ya hechas. |
+| `PUT /vehicles/{id}` | `/vehicles`, `RequireStandard` | Edita el vehículo (solo el dueño). Cuerpo: `brand`, `model`, `year`, `plate`, `pricePerDay`, `type`, `city` (obligatoria, un municipio), `description`. 204. Placa repetida → 409. El precio nuevo no cambia reservas ya hechas. |
 | `POST /vehicles/{id}/deactivate` · `/activate` | `/vehicles`, `RequireStandard` | Solo el dueño. Inactivo: no aparece en la búsqueda y no acepta reservas ni confirmaciones (409 `vehicle.inactive`). No se desactiva con reservas `Confirmed` o `InProgress` (409). |
 | `GET /vehicles/{id}/photos` | `/vehicles`, `RequireStandard` | Lista las fotos (`documentId`, `addedAt`). |
 | `POST /vehicles/{id}/photos` | `/vehicles`, `RequireStandard` | Vincula una imagen subida antes con `POST /documents` (`{ "documentId" }`). Solo el dueño, solo imágenes propias, máximo 10. 204. |
@@ -103,7 +104,7 @@ Para autenticarte en Scalar: ejecuta `POST /auth/login`, copia el `accessToken` 
 
   ```
   POST /vehicles
-  { "brand": "Toyota", "model": "Corolla", "year": 2020, "plate": "ABC-123", "pricePerDay": 15000 }
+  { "brand": "Toyota", "model": "Corolla", "year": 2020, "plate": "ABC-123", "pricePerDay": 15000, "city": "Santiago de los Caballeros" }
   ```
 
   Responde **403** ("No tienes el permiso wheelby.publish-vehicle para publicar vehículos.").

@@ -370,10 +370,10 @@ Hacen falta tres tokens: **anfitrión** (un Estándar), **inquilino** (otro Est�
 2. Con el **token de anfitrión**, `POST /vehicles`:
 
    ```json
-   { "brand": "Toyota", "model": "Corolla", "year": 2020, "plate": "ABC-123", "pricePerDay": 2500 }
+   { "brand": "Toyota", "model": "Corolla", "year": 2020, "plate": "ABC-123", "pricePerDay": 2500, "city": "Santiago de los Caballeros" }
    ```
 
-   → **201** con el `id` del vehículo (`<vehículo>`). El precio está en pesos dominicanos (DOP).
+   → **201** con el `id` del vehículo (`<vehículo>`). El precio está en pesos dominicanos (DOP). La ciudad es obligatoria y debe ser un municipio (ver "Ciudad del vehículo" al final de esta sección).
 3. Con el **token de inquilino**, `POST /reservations`:
 
    ```json
@@ -404,6 +404,25 @@ Hacen falta tres tokens: **anfitrión** (un Estándar), **inquilino** (otro Est�
    ```bash
    docker compose exec postgres psql -U wheelby -d wheelby -c "SELECT \"Status\" FROM wheelby.\"Reservations\" WHERE \"Id\" = '<reserva>';"
    ```
+
+### Ciudad del vehículo: los 158 municipios
+
+La ciudad de un vehículo es uno de los **158 municipios** de la República Dominicana (31 provincias y el Distrito Nacional). Fuente: [List of municipalities of the Dominican Republic](https://en.wikipedia.org/wiki/List_of_municipalities_of_the_Dominican_Republic), datos al 1 de junio de 2021.
+
+| Ruta | Sesión | Respuesta correcta |
+|---|---|---|
+| `GET /cities` | No | 200 `[{ "name": "Higüey", "province": "La Altagracia" }, …]`, ordenada por nombre, con `Cache-Control: public, max-age=86400` |
+
+- **Publicar y editar** (`POST /vehicles`, `PUT /vehicles/{id}`): `city` es **obligatoria**. Sin ella → **400** "La ciudad es obligatoria."; con una que no es municipio → **400** "La ciudad debe ser un municipio de la República Dominicana.". Se acepta sin tildes ni mayúsculas (`"higuey"`) y se guarda el **nombre oficial** (`"Higüey"`).
+- **Alias aceptados:** `santiago` → Santiago de los Caballeros; `distrito nacional` → Santo Domingo de Guzmán; `punta cana`, `verón` y `verón punta cana` → Higüey. "Santo Domingo" **no** es alias: es ambiguo entre el Distrito Nacional y Santo Domingo Este, Norte y Oeste.
+- **Buscar** (`GET /vehicles/available?city=`): acepta lo mismo y busca por el nombre oficial. Una ciudad desconocida → **400** en `city` ("No conocemos ese municipio."), nunca una lista vacía en silencio.
+- **Vehículos ya publicados:** al arrancar, la API lleva su ciudad al nombre oficial (sin migración de esquema). Los que no se pueden resolver quedan como están y aparecen en el log (sección 10).
+
+Para comprobarlo:
+
+1. `GET /cities` sin token → **200** con 158 elementos.
+2. Con el **token de anfitrión**, `POST /vehicles` con `"city": "Narnia"` → **400** en `city`; con `"city": "santiago"` → **201**, y `GET /vehicles/<id>` devuelve `"city": "Santiago de los Caballeros"`.
+3. Con el **token de inquilino**, `GET /vehicles/available?from=…&to=…&city=SANTIAGO` encuentra ese vehículo; con `city=Narnia` → **400**.
 
 ---
 
@@ -560,7 +579,7 @@ docker build --target test .
 
 Compila la solución dentro de la imagen del SDK y ejecuta `dotnet test`. Para ver el resultado de cada proyecto, agrega `--progress=plain`; para repetirlas sin caché, `--no-cache`. Si tienes el SDK de .NET 10, el comando equivalente es `cd src/backend` y `dotnet test`.
 
-Son **517 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401), la Asignación 4 agregó 99 con dos proyectos nuevos (ver abajo), el rechazo controlado de la API externa sin clave agregó 9 (`ExchangeRateKeyRejectionTests`) y eliminar notificaciones leídas agregó 8 (`DeleteNotificationsHandlerTests` y `DeleteNotificationRouteTests`):
+Son **537 pruebas** en seis proyectos (una prueba con varios casos cuenta una vez por caso). Antes de la Práctica 5 eran 278, al cerrar la Práctica 5 387, la Asignación 3 agregó 14 (401), la Asignación 4 agregó 99 con dos proyectos nuevos (ver abajo), el rechazo controlado de la API externa sin clave agregó 9 (`ExchangeRateKeyRejectionTests`) eliminar notificaciones leídas agregó 8 (`DeleteNotificationsHandlerTests` y `DeleteNotificationRouteTests`) y el catálogo de municipios agregó 20 (`DominicanMunicipalitiesTests`, `VehicleCityCatalogTests`, `NormalizeVehicleCitiesHandlerTests` y `CitiesEndpointRouteTests`):
 
 | Proyecto | Carpeta | Pruebas | Resultado esperado |
 |---|---|---|---|
@@ -569,7 +588,7 @@ Son **517 pruebas** en seis proyectos (una prueba con varios casos cuenta una ve
 | `Documents.Test` | `src/backend/src/Core/Documents/Documents.Test/` | 48 | `Failed: 0, Passed: 48` |
 | `Notifications.Test` | `src/backend/src/Core/Notifications/Notifications.Test/` | 74 | `Failed: 0, Passed: 74` |
 | `Permissions.Test` | `src/backend/src/Core/Permissions/Permissions.Test/` | 100 | `Failed: 0, Passed: 100` |
-| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 204 | `Failed: 0, Passed: 204` |
+| `Wheelby.Test` | `src/backend/src/Domain/Wheelby/Wheelby.Test/` | 224 | `Failed: 0, Passed: 224` |
 
 Todas usan fechas y reloj fijos, siguen Arrange/Act/Assert, verifican un solo comportamiento, son independientes entre sí (cada una crea sus dobles y, con EF InMemory, una base con nombre único) y llevan el ID del requisito al inicio del nombre (`RF_DOC_0X_...`, `RF_GP_0X_...`, `RF_NEG_0X_...`, `RF_NOT_XX_...`, `RF_REP_0X_...`, `RF_AUD_0X_...`, `RD_XX_...`).
 
@@ -812,6 +831,7 @@ Sal con `\q`.
 | Los correos quedan `Pending` y el Worker dice `Failed: 1` | SMTP de ejemplo, o credenciales o puerto incorrectos | Sección 2.3; con Gmail, usar la contraseña de aplicación. Mientras tanto, leer el enlace de la cola (sección 3) |
 | El enlace de activación no abre | `App__ActivationUrl` no tiene el puerto real de la API | Que coincida con `API_PORT` |
 | `GET /auth/me` u otras rutas responden 401 en Scalar | Falta pegar el token, o ya venció (60 min), o se cerró la sesión | Volver a iniciar sesión y pegar el nuevo `accessToken` |
+| Un vehículo publicado antes muestra una ciudad que no es municipio, o no aparece al buscar por ciudad | Su ciudad no se pudo llevar a un municipio del catálogo al arrancar | `docker compose logs api \| grep "fuera del catálogo"` lista los ids (`Vehículo <id>: ciudad fuera del catálogo…`). El anfitrión edita el vehículo y elige un municipio |
 | Empezar de cero | — | `docker compose down -v` y `docker compose up --build` |
 
 ---

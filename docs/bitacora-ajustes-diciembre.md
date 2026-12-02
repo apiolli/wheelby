@@ -7,8 +7,8 @@ Planes de origen: `docs/ajustes-diciembre/` (T2, T5, T3 y T4). Cada tarea tiene 
 | Tarea | Qué resolvía | Rama | PR | Commit de merge | Estado |
 |---|---|---|---|---|---|
 | T2 | Datos de otro usuario en la sesión actual | `fix/cache-por-sesion` | | `cf9ab16` | Fusionada |
-| T5 | Eliminar notificaciones leídas | `feature/eliminar-notificaciones` | | | Lista para PR |
-| T3 | Todos los municipios de RD | `feature/municipios` | | | Pendiente |
+| T5 | Eliminar notificaciones leídas | `feature/eliminar-notificaciones` | | `a616f44` | Fusionada |
+| T3 | Todos los municipios de RD | `feature/municipios` | | | Lista para PR |
 | T4 | Verificación para reservar y política de anfitriones | `feature/verificacion-y-anfitriones` | | | Pendiente |
 
 ## Decisiones del estudiante
@@ -185,16 +185,138 @@ dotnet build -c Release → 0 Warning(s), 0 Error(s)
 ## T3: municipios
 
 ### Qué le pedí
+Plan: [`docs/ajustes-diciembre/t3-municipios.md`](ajustes-diciembre/t3-municipios.md). Backend y frontend, sin migraciones de EF, sin cambiar `Vehicle.Create` ni `Vehicle.Update`, y sin editar pruebas existentes.
+
+Durante la tarea se le pidieron al estudiante dos decisiones:
+- **Pruebas de integración rotas.** Con la ciudad obligatoria en `PublishVehicleCommandValidator`, `Wheelby.Test/Infrastructure/PermissionsIntegrationTests.cs` fallaba, porque publica sin ciudad a través de MediatR con el `ValidationBehavior` real. El estudiante autorizó agregar `City: "Santiago de los Caballeros"` a sus 5 `PublishVehicleCommand`, sin tocar ninguna aserción.
+- **Alias "santo domingo".** `Priority4Tests.El_dueno_edita_y_el_total_de_reservas_existentes_no_cambia` edita con `" Santo Domingo "` y espera `"Santo Domingo"`. El alias del plan la rompía, y además "Santo Domingo" es ambiguo: puede ser el Distrito Nacional o Santo Domingo Este, Norte u Oeste. El estudiante decidió **quitar el alias**. Esa prueba sigue en verde sin cambios, porque llama al handler sin el validador y el handler deja pasar lo que no resuelve.
+
 ### Fuente del catálogo
-<URL o documento, fecha, conteo; alias agregados y cómo verificó cada destino>
+- **Documento:** Wikipedia, "List of municipalities of the Dominican Republic", <https://en.wikipedia.org/wiki/List_of_municipalities_of_the_Dominican_Republic> (revisión `oldid=1371340064`). La página dice "as of June 1, 2021" y la consulté el 2 de diciembre de 2026.
+- **Conteo:** 158 municipios en 32 demarcaciones (31 provincias y el Distrito Nacional). La página dice "the 158 municipalities". No hay ningún nombre repetido entre provincias, ni antes ni después de `Normalize`, y lo comprueba `RF_CAT_01_no_hay_nombres_repetidos`.
+- **Alias** (clave normalizada → nombre oficial):
+
+| Alias | Destino | Cómo se verificó |
+|---|---|---|
+| `santiago` | Santiago de los Caballeros | Es el municipio de la ciudad de Santiago en la lista de la fuente (provincia Santiago) |
+| `distrito nacional` | Santo Domingo de Guzmán | Es el único municipio del Distrito Nacional en la fuente |
+| `punta cana`, `veron`, `veron punta cana`, `veron-punta cana` | Higüey | <https://es.wikipedia.org/wiki/Punta_Cana> dice que Punta Cana "forma parte del distrito municipal de Verón-Punta Cana, el cual pertenece al municipio de Higüey" (La Altagracia) |
+
+Alias que no se agregaron:
+- **"santo domingo"**, por decisión del estudiante (ver arriba).
+- **"bávaro"**: la fuente lo menciona como playa y zona hotelera, pero no dice a qué municipio pertenece.
+
 ### Qué hizo
 | Commit | Mensaje | Qué cambió |
 |---|---|---|
+| `860a9de` | `RF-CAT-01: agrega catalogo de municipios` | `Wheelby.Domain/Locations/DominicanMunicipalities.cs` (los 158 municipios, los alias, `Normalize`, `TryResolve`, `IsCanonical`), `MunicipalityDTO` y `GET /cities` (anónimo, ordenado con `es-DO`, `Cache-Control: public, max-age=86400`). Pruebas RF-CAT-01, 02 y 06 |
+| `38e1dca` | `RF-CAT-03: valida la ciudad al publicar` | Ciudad obligatoria y del catálogo en `PublishVehicleCommandValidator` y `UpdateVehicleCommandValidator`. Los handlers guardan el nombre oficial. La búsqueda da 400 "No conocemos ese municipio." y busca por el nombre oficial. Pruebas RF-CAT-03 y 04, y `City` en las 5 llamadas de `PermissionsIntegrationTests` |
+| `46ba3bf` | `RF-CAT-05: normaliza ciudades existentes` | `IVehicleCityStore` (lo implementa `VehicleRepository`), `NormalizeVehicleCitiesCommand` y su ejecución en `Program.cs` después de `ApplyWheelbyMigrationsAsync()`, con el log. Pruebas RF-CAT-05 |
+| `a176812` | `RF-CAT-02: busca entre todos los municipios` | `MunicipalityPicker`, `useMunicipalities`, `listCities`, `lib/text.ts`, `useCityParam`. `CityField` usa el picker y se borró `citySuggestions.ts`. El formulario del vehículo pide la ciudad del catálogo y `CITY_MAX` se borró. README raíz (§4 "Ciudad del vehículo", ejemplo de `POST /vehicles`, §10, Pruebas), `docs/wheelby/README.md` y README del frontend |
+| `10c704c` | `RD-12: actualiza agents tras T3` | `AGENTS.md`: B.1 (537), B.2 y B.3, más una trampa nueva |
+
+### Pruebas existentes editadas
+`Wheelby.Test/Infrastructure/PermissionsIntegrationTests.cs`, con autorización del estudiante. Solo cambian los argumentos de las 5 llamadas; ninguna aserción cambió:
+
+```diff
+-            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m)));
++            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m, City: "Santiago de los Caballeros")));
+```
+
+El mismo cambio se repite en las otras 4 llamadas: 5 líneas quitadas y 5 agregadas.
+
 ### Pruebas nuevas
+`Wheelby.Test` pasó de 204 a 224 pruebas, y el total de 517 a 537. Las que tienen varios casos cuentan una vez por caso.
+
+- `Domain/DominicanMunicipalitiesTests.cs` (12):
+  - `RF_CAT_01_el_catalogo_tiene_158_municipios_y_32_demarcaciones`
+  - `RF_CAT_01_no_hay_nombres_repetidos`
+  - `RF_CAT_01_cada_alias_apunta_a_un_municipio_del_catalogo`
+  - `RF_CAT_02_resuelve_sin_tildes_ni_mayusculas` (3 casos)
+  - `RF_CAT_02_resuelve_alias`
+  - `RF_CAT_02_no_resuelve_un_nombre_inventado` (4 casos: "Narnia", "Santo Domingo", "" y null)
+- `Application/VehicleCityCatalogTests.cs` (6):
+  - `RF_CAT_03_publicar_sin_ciudad_responde_400`
+  - `RF_CAT_03_publicar_con_ciudad_fuera_del_catalogo_responde_400`
+  - `RF_CAT_03_publicar_guarda_el_nombre_canonico`
+  - `RF_CAT_03_editar_con_ciudad_fuera_del_catalogo_responde_400`
+  - `RF_CAT_04_buscar_con_ciudad_desconocida_responde_400`
+  - `RF_CAT_04_buscar_por_alias_encuentra_el_vehiculo` (con el `VehicleReadStore` real sobre EF InMemory)
+- `Application/NormalizeVehicleCitiesHandlerTests.cs` (2):
+  - `RF_CAT_05_normalizar_corrige_alias_y_deja_los_desconocidos`
+  - `RF_CAT_05_normalizar_dos_veces_no_cambia_nada`
+- `Infrastructure/CitiesEndpointRouteTests.cs` (1):
+  - `RF_CAT_06_get_cities_existe_y_es_anonimo`
+
+```
+Passed!  - Failed: 0, Passed:  17 - AccessControl.Test.dll
+Passed!  - Failed: 0, Passed:  74 - Audit.Test.dll
+Passed!  - Failed: 0, Passed:  48 - Documents.Test.dll
+Passed!  - Failed: 0, Passed:  74 - Notifications.Test.dll
+Passed!  - Failed: 0, Passed: 100 - Permissions.Test.dll
+Passed!  - Failed: 0, Passed: 224 - Wheelby.Test.dll
+```
+
 ### Normalización de vehículos existentes
-<salida del log al arrancar: actualizados y no resueltos>
+Antes de reconstruir la API, en `psql` se aplicaron los dos `UPDATE` del plan: M-002 pasó a `'santiago'` y un vehículo de otra cuenta (AS123SA1) a `'Narnia'`. Los datos ya tenían M-001 y A-001 con "Santiago", y B-001 con "Bávaro".
+
+Primer arranque:
+```
+info: Program[0]
+      Ciudades de vehículos normalizadas: 3.
+warn: Program[0]
+      Vehículo fd94276a-a2a3-4a82-a98c-d71d15744f4b: ciudad fuera del catálogo; el anfitrión debe elegir un municipio al editarlo.
+warn: Program[0]
+      Vehículo 46843b26-1515-4050-b3b6-2a8da35676ba: ciudad fuera del catálogo; el anfitrión debe elegir un municipio al editarlo.
+```
+
+M-001, M-002 y A-001 quedaron como "Santiago de los Caballeros", con `UpdatedAt` puesto. `Vehicle.Update` exige `utcNow` y actualiza `UpdatedAt`, lo que el plan acepta. B-001 (Bávaro) y AS123SA1 (Narnia) no cambiaron.
+
+Segundo arranque (`docker compose restart api`): `Ciudades de vehículos normalizadas: 0.`, así que es idempotente.
+
+Al final de la verificación, B-001 se dejó en Higüey desde la interfaz (paso 6) y AS123SA1 volvió a "Bonao" por SQL.
+
 ### Verificación
+1. **Buscador:** en `/buscar`, el chip "Ciudad" lista municipios sin escribir nada: los primeros 8 y "Sigue escribiendo para afinar". "higuey" da `Higüey · La Altagracia`. "altagracia" da Higüey, San Rafael del Yuma y Villa Altagracia (San Cristóbal). "narnia" da "No encontramos ese municipio.". Se probó el teclado real: ↓ ↓ Enter eligió Pedro Brand y aplicó `?ciudad=Pedro+Brand`. El input tiene `role="combobox"`, `aria-expanded` y `aria-controls` apuntando al `listbox`.
+2. **Santiago:** con Carla, por HTTP, `city=SANTIAGO` devolvió 4 vehículos, todos "Santiago de los Caballeros". En la interfaz, con Ana, `?ciudad=santiago` da 0 porque esos vehículos son suyos (la búsqueda excluye los propios). No se repitió en la interfaz con Carla.
+3. **`/?ciudad=Narnia`:** la URL pasó de `?ciudad=Narnia` a vacía, y apareció el toast "No conocemos ese municipio; mostramos todos.". `?ciudad=HIGUEY` se reescribe a `?ciudad=Higüey`.
+4. **Publicar sin municipio** (`/anfitrion/vehiculos/nuevo`, con los demás campos llenos): "Publicar vehículo" no envía nada (0 peticiones a `/vehicles`), el foco va a `v-city` y aparece "Elige un municipio de la lista.". Escribir "Bavaro" y salir deja el error. Escribir "SANTO DOMINGO ESTE" y salir lo convierte en "Santo Domingo Este". Enter en el campo elige y no envía el formulario.
+5. **Por HTTP:**
+   ```
+   POST city Narnia   -> 400 validation {"City":["La ciudad debe ser un municipio de la República Dominicana."]}
+   POST sin city      -> 400 validation {"City":["La ciudad es obligatoria."]}
+   POST city santiago -> 201; GET /vehicles/<id> -> city = Santiago de los Caballeros
+   GET available city=Narnia -> 400 {"City":["No conocemos ese municipio."]}
+   GET available city=punta cana -> 200
+   PUT city Narnia    -> 400 (misma regla al editar)
+   ```
+   El vehículo de prueba (T3-46126) quedó desactivado.
+6. **`psql` y reinicio:** ver "Normalización de vehículos existentes". En la interfaz, editar B-001 (Bávaro) abre el campo vacío con "Elige un municipio de la lista.". Al elegir Higüey, la vista previa dice "Bicicleta · Higüey" y "Guardar cambios" guarda.
+7. **`GET /cities` sin token:** `HTTP/1.1 200 OK`, `Cache-Control: public, max-age=86400`, 158 elementos, de `Altamira` a `Yamasá`.
+
+Build y lint del frontend, antes (salida de T5, misma base) y después:
+```
+npm run build   ✓ 3197 modules transformed → ✓ 3200 · ✓ built (mismos avisos previos)
+npm run lint    ✖ 5 problems (5 errors, 0 warnings) → ✖ 5 problems (5 errors, 0 warnings)
+dotnet build -c Release → 0 Warning(s), 0 Error(s)
+```
+
+### Desviaciones del plan
+- **`?ciudad=` desconocida:** decide la respuesta de la API, no la lista cargada. El plan pedía comparar contra la lista, pero el cliente no conoce los alias, y así `?ciudad=santiago` se habría borrado aunque la API lo acepta. `useCityParam` reescribe al nombre oficial lo que coincide con la lista, y quita el parámetro con un toast solo cuando la API responde 400 en `city`.
+- **Handlers tolerantes:** si `TryResolve` falla, pasan `command.City` tal cual en lugar de `municipality!.Name`. Por la API nunca ocurre, porque el validador ya lo rechazó. Así las pruebas que llaman al handler sin validador (`PublishVehicleHandlerTests`, `Priority4Tests`) siguen en verde sin editarlas.
+- **`IVehicleCityStore` aparte**, en vez de un método nuevo en `IVehicleRepository`. Agregar un miembro a esa interfaz obligaba a editar el doble existente `InMemoryVehicleRepository`.
+- **Errores al normalizar:** si `vehicle.Update` lanza `InvalidVehicleDataException` (un dato viejo que el dominio actual rechaza), el vehículo va a `Unresolved` en vez de detener el arranque.
+- **`AliasTargets` es público** (solo lectura), porque `Wheelby.Domain` no tiene `InternalsVisibleTo` hacia las pruebas.
+- **`CITY_FILTER_MAX` se conserva**, porque `parseVehicleFilters` lo sigue usando. `CITY_MAX` del formulario sí se borró.
+
 ### Errores y correcciones del agente
+- **Falta de `using` en una prueba:** `CitiesEndpointRouteTests.cs(17,26): error CS1061: 'IServiceCollection' does not contain a definition for 'AddScoped'`. Se agregó `using Microsoft.Extensions.DependencyInjection;`.
+- **Comillas en un script de edición:** un `node -e` que reescribía otro script dejó un salto de línea real dentro de una cadena (`SyntaxError: Invalid or unexpected token`). El script falló antes de escribir nada; se corrigió con Edit y se volvió a ejecutar.
+- **Orden de clases en el picker:** `cn("pl-10", className)` dejaba que el `px-3.5` de `inputClass` pisara el `pl-10`, y el texto quedaba sobre el ícono. Se invirtió a `cn(className, "pl-10")` antes de probar.
+- **Primera prueba del paso 6 con un vehículo ajeno:** abrí la edición de AS123SA1 y salió el 404 de la app, que es correcto porque ese vehículo no es de Ana. Se repitió con B-001, que sí es suyo.
+- **Clic en el botón equivocado:** en el paso 4, el script buscó el primer `button[type=submit]` y pulsó la búsqueda del header, que llevó a `/buscar`. Se repitió buscando el botón dentro del `<form>` del vehículo.
+- **Prueba en paralelo con el estudiante:** durante el paso 3, el estudiante hizo clic en la misma pestaña y la URL cambió a `?tipo=auto`. Se repitió el paso navegando por código y observando la URL y el toast.
+
 ### Lo que detecté yo (estudiante)
 <!-- La escribe el estudiante -->
 

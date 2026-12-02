@@ -4,6 +4,7 @@ using Permissions.Contracts;
 using Shared.Application.Abstractions;
 using SharedKernel.Exceptions;
 using Wheelby.Domain.Errors;
+using Wheelby.Domain.Locations;
 using Wheelby.Application.Abstractions;
 using Wheelby.Domain.Vehicles;
 using Wheelby.Contracts;
@@ -33,6 +34,12 @@ internal sealed class PublishVehicleCommandHandler(
         if (await vehicles.PlateExistsAsync(command.Plate, cancellationToken))
             throw new ConflictException("Ya existe un vehículo con esa placa.", WheelbyErrorCodes.VehiclePlateTaken);
 
+        // RF-CAT-03: se guarda el nombre oficial del municipio. El validador ya exige uno del catálogo;
+        // si el handler se usa sin validador (pruebas), lo que no resuelve pasa tal cual.
+        var city = DominicanMunicipalities.TryResolve(command.City, out var municipality)
+            ? municipality.Name
+            : command.City;
+
         var vehicle = Vehicle.Create(
             currentUser.Id,
             command.Brand,
@@ -42,7 +49,7 @@ internal sealed class PublishVehicleCommandHandler(
             command.PricePerDay,
             clock.UtcNow,
             command.Type ?? VehicleType.Car,
-            command.City,
+            city,
             command.Description);
 
         await vehicles.AddAsync(vehicle, cancellationToken);

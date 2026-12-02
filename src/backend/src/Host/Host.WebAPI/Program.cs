@@ -9,6 +9,8 @@ using Permissions.Infrastructure;
 using Wheelby.Infrastructure;
 using Documents.Infrastructure;
 using Host.WebAPI.OpenApi;
+using MediatR;
+using Wheelby.Application.Features.NormalizeVehicleCities;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,6 +57,21 @@ await app.Services.ApplyNotificationsMigrationsAsync();
 await app.Services.ApplyAccessControlMigrationsAsync();
 await app.Services.ApplyPermissionsMigrationsAsync();
 await app.Services.ApplyWheelbyMigrationsAsync();
+
+// RF-CAT-05: la ciudad de los vehículos existentes pasa al nombre oficial del catálogo. Sin
+// migración de esquema y sin detener el arranque: lo que no resuelve queda en el log.
+using (var scope = app.Services.CreateScope())
+{
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    var result = await scope.ServiceProvider.GetRequiredService<ISender>()
+        .Send(new NormalizeVehicleCitiesCommand());
+
+    logger.LogInformation("Ciudades de vehículos normalizadas: {Updated}.", result.Updated);
+    foreach (var id in result.Unresolved)
+        logger.LogWarning(
+            "Vehículo {Id}: ciudad fuera del catálogo; el anfitrión debe elegir un municipio al editarlo.", id);
+}
+
 await app.Services.ApplyDocumentsMigrationsAsync();
 await app.Services.SeedAdministratorAsync();
 

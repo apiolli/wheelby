@@ -110,7 +110,7 @@ public class PermissionsIntegrationTests
 
         // --- Cara 1: el Estándar publica sin el permiso → 403, no hay vehículos.
         await Assert.ThrowsAsync<ForbiddenException>(() =>
-            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m)));
+            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m, City: "Santiago de los Caballeros")));
 
         Assert.Empty(dbWheelby.Vehicles);
 
@@ -118,7 +118,7 @@ public class PermissionsIntegrationTests
         var requestId = await mediator.Send(new CreatePermissionRequestCommand("wheelby.publish-vehicle"));
 
         await Assert.ThrowsAsync<ForbiddenException>(() =>
-            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m)));
+            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m, City: "Santiago de los Caballeros")));
 
         Assert.Empty(dbWheelby.Vehicles);
 
@@ -134,7 +134,7 @@ public class PermissionsIntegrationTests
         // --- Paso 4: el Estándar publica → éxito, existe un vehículo del usuario.
         currentUser.Id = estandarId;
         currentUser.Role = "Standard";
-        var idVehiculo = await mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m));
+        var idVehiculo = await mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m, City: "Santiago de los Caballeros"));
 
         Assert.NotEqual(Guid.Empty, idVehiculo);
         Assert.Single(dbWheelby.Vehicles);
@@ -174,7 +174,7 @@ public class PermissionsIntegrationTests
 
         // El Estándar publica sin permiso → 403.
         await Assert.ThrowsAsync<ForbiddenException>(() =>
-            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m)));
+            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m, City: "Santiago de los Caballeros")));
 
         // Crea la solicitud.
         var requestId = await mediator.Send(new CreatePermissionRequestCommand("wheelby.publish-vehicle"));
@@ -192,7 +192,7 @@ public class PermissionsIntegrationTests
         currentUser.Id = estandarId;
         currentUser.Role = "Standard";
         await Assert.ThrowsAsync<ForbiddenException>(() =>
-            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m)));
+            mediator.Send(new PublishVehicleCommand("Toyota", "Corolla", 2020, "ABC-123", 15000m, City: "Santiago de los Caballeros")));
 
         Assert.Empty(dbWheelby.Vehicles);
     }
