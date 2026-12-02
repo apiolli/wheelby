@@ -4,7 +4,7 @@ Documento de traspaso para cualquier agente que trabaje en este repositorio. Lé
 
 > **Tarea actual: ninguna.** Los ajustes de diciembre están cerrados; ver `docs/bitacora-ajustes-diciembre.md`.
 
-Estado al 1 de diciembre de 2026, sobre `main` en `cd0eb90`.
+Estado al 2 de diciembre de 2026, sobre `main` en `df10d13` (después de fusionar los ajustes de diciembre).
 
 ---
 
@@ -14,7 +14,7 @@ Wheelby es un marketplace de alquiler de vehículos entre particulares, proyecto
 
 - **Backend:** C# .NET 10, monolito modular con Clean Architecture, CQRS (MediatR), DDD y FluentValidation, sobre PostgreSQL 17 con EF Core 10 (Npgsql).
 - **Frontend:** React 19 + Vite + TypeScript en `src/frontend`, con Tailwind 4, TanStack Query, Zustand, React Router 8 y Zod.
-- **Ejecución:** todo el backend corre con `docker compose up --build` desde la raíz. No se usa `dotnet run` ni `user-secrets`.
+- **Ejecución:** todo (PostgreSQL, API, Worker y la app web) corre con `docker compose up --build` desde la raíz. No se usa `dotnet run` ni `user-secrets`.
 - **Idioma:** código en inglés; mensajes al usuario, documentación y commits en español.
 
 ---
@@ -53,24 +53,21 @@ Wheelby es un marketplace de alquiler de vehículos entre particulares, proyecto
 - **Nunca leer, abrir, imprimir, copiar, buscar dentro de, ni modificar `.env` ni `src/frontend/.env`.** Tampoco con `cat`, `grep`, `type`, `Get-Content` ni desde un script. Para saber qué variables existen, lee `.env.example` y la sección 8 del README.
 - **Nunca escribir credenciales** (`Smtp__*` reales, `Jwt__Key`, `Admin__Password`, `POSTGRES_PASSWORD`, `ExchangeRate__ApiKey`) en código, pruebas, documentación, `.env.example`, mensajes de commit, descripciones de PR ni salidas de comandos que se peguen en un documento. En `.env.example` van solo valores de ejemplo (`change_me`, `smtp.example.com`).
 - Si una tarea parece exigir un secreto, detente y pídeselo al estudiante; él lo pone en su `.env`.
-- **Excepción de los ajustes de diciembre:**
-  - Se permite tocar `src/frontend/` y el backend en la misma tarea.
-  - Se permite **una** migración nueva en Permissions (`PermissionRequestAttachmentsAndTerms`, T4). Ninguna otra.
-  - Pruebas existentes que se pueden editar **solo para agregar una dependencia al constructor**, sin cambiar ninguna aserción, y listándolas en el PR y en la bitácora:
-    `CreatePermissionRequestHandlerTests.cs` (y las de aprobar, si construyen el handler), `RequestReservationHandlerTests.cs` y `Priority4Tests.cs`. Si se rompe cualquier otra, detente y avisa.
-  - **Cambia el comportamiento de los frentes del README (T4):** reservar exige la cuenta verificada y pedir ser anfitrión exige requisitos. La sección 4 del README se actualiza con los pasos nuevos.
-  - El agente puede editar `AGENTS.md` y `docs/bitacora-ajustes-diciembre.md` solo en lo que diga el permiso del estudiante.
+- **Excepciones ya usadas y cerradas** (no autorizan nada nuevo; quedan como registro):
+  - **Asignación 4:** el módulo `Core/Audit`, `AccessControl.Test`, una migración por módulo que audita y `IAuditTrail` en el constructor de pruebas de `Documents.Test` y `Permissions.Test`.
+  - **Ajustes de diciembre (T2 a T5):** frontend y backend en la misma tarea, la migración `PermissionRequestAttachmentsAndTerms` (T4) y, con autorización del estudiante, cambios solo de constructor o de preparación en `NotificationEndpointRouteTests` (T5), `PermissionsIntegrationTests` (T3 y T4), `RequestReservationHandlerTests` y `Priority4Tests` (T4). Cada una está listada en `docs/bitacora-ajustes-diciembre.md`.
+  - **Frentes del README (T4):** reservar exige la cuenta verificada y pedir ser anfitrión exige requisitos; la sección 4 del README ya tiene los pasos nuevos.
+- Una tarea nueva que necesite una excepción la trae escrita por el estudiante. Sin eso, valen las listas de abajo.
 
 **Partes que no se tocan**
 
 - Las **migraciones existentes** de cualquier módulo. Los cambios de esquema van siempre en una migración nueva.
 - `ReservationStateMachine.cs` y `PermissionRequestStateMachine.cs`: su tabla de transiciones, los estados terminales y las prohibidas.
-- Las **pruebas existentes** de `Documents.Test`, `Permissions.Test` y `Wheelby.Test`: no se editan ni se borran, solo se agregan nuevas. La única excepción en la Práctica 5 son las pruebas que comprueban que los avisos de reserva usaban `IEmailQueue`, que se adaptan al motor nuevo y se listan en el PR.
-- `src/frontend/`, salvo en una tarea que lo autorice de forma explícita (el frontend de notificaciones y reportes, la fase B de la Asignación 4 y los ajustes de diciembre lo hacen).
+- Las **pruebas existentes** de todos los proyectos de pruebas: no se editan ni se borran, solo se agregan nuevas. Las excepciones que hubo (Práctica 5, Asignación 4 y ajustes de diciembre) están listadas en el README (sección "Pruebas") y en las bitácoras.
+- `src/frontend/`, salvo en una tarea que lo autorice de forma explícita (lo hicieron el frontend de notificaciones y reportes, la fase B de la Asignación 4 y los ajustes de diciembre).
 - `AGENTS.md`, `docs/criterios-notificaciones-reportes.md` y `docs/practica-5/tarea-agente.md`.
 - Las etiquetas, las ramas existentes y los commits de defectos.
-- El comportamiento de los seis frentes del README y la persistencia de documentos. (Excepción: T4 de los ajustes de diciembre; ver arriba.)
-- En la Asignación 3, las pruebas de reportes de la Práctica 5 que codificaban CA-REP-02.1 se pueden adaptar si el estudiante lo autoriza, y se listan en la bitácora. (No hizo falta: ninguna cambió.)
+- El comportamiento de los seis frentes del README (tal como quedaron después de T4) y la persistencia de documentos.
 
 **Partes que solo admiten agregados**
 
@@ -86,8 +83,8 @@ Wheelby es un marketplace de alquiler de vehículos entre particulares, proyecto
 ```
 <raíz>/
 ├─ Dockerfile            etapas build, test, api, worker
-├─ .dockerignore         excluye .git, bin, obj, docs, src/frontend, .env…
-├─ docker-compose.yml    postgres (sin puertos) + api (8080) + worker
+├─ .dockerignore         excluye .git, bin, obj, docs, src/frontend, .env… (la imagen del backend)
+├─ docker-compose.yml    postgres (sin puertos) + api (8080) + worker + web (5173)
 ├─ .env.example          plantilla de TODAS las variables (valores de ejemplo)
 ├─ README.md             guía oficial que el profesor sigue al pie de la letra
 ├─ docs/                 detalle por módulo (ver sección 10)
@@ -99,11 +96,12 @@ Wheelby es un marketplace de alquiler de vehículos entre particulares, proyecto
    │     ├─ Host/Host.Worker      BackgroundServices: cola de correos y expiración de solicitudes
    │     ├─ Shared/               SharedKernel (AggregateRoot, AppException…) y Shared.Application (IClock, ValidationBehavior)
    │     ├─ Core/AccessControl    registro, sesión (JWT + sesiones revocables), roles, recuperación de contraseña
-   │     ├─ Core/Notifications    cola de correos (QueuedEmails) y envío por SMTP con MailKit; en la P5 suma bandeja interna, preferencias y reintentos
-   │     ├─ Core/Permissions      solicitudes de permiso, aprobación, concesiones, catálogo (IPermissionChecker)
+   │     ├─ Core/Audit            historial de auditoría: tabla inmutable (trigger), registro y consulta del Administrador
+   │     ├─ Core/Notifications    bandeja interna, preferencias, cola de correos con reintentos y envío por SMTP (MailKit)
+   │     ├─ Core/Permissions      solicitudes de permiso con requisitos y adjuntos, aprobación, concesiones, catálogo (IPermissionChecker)
    │     ├─ Core/Documents        manejador de documentos (subir, listar, descargar, eliminación lógica)
-   │     └─ Domain/Wheelby        negocio: vehículos, reservas, máquina de estados, fotos, reseñas
-   └─ frontend/                   React (no está en el compose; ver sección 9)
+   │     └─ Domain/Wheelby        negocio: vehículos, reservas, máquina de estados, fotos, reseñas, municipios y permisos de verificación y anfitrión
+   └─ frontend/                   React + Vite; imagen propia (Dockerfile + nginx), servicio web del compose (sección 9)
 ```
 
 **Cada módulo** tiene `X.Contracts`, `X.Domain`, `X.Application`, `X.Infrastructure` y, si tiene pruebas, `X.Test`. La plantilla a calcar es **Permissions**:
@@ -115,11 +113,16 @@ Wheelby es un marketplace de alquiler de vehículos entre particulares, proyecto
 - `InternalsVisibleTo` hacia el proyecto de pruebas;
 - dobles hechos a mano en `X.Test/TestSupport/`.
 
-**Esquemas de la base:** `access_control`, `notifications`, `permissions`, `documents` y `wheelby`. Cada uno tiene su `__EFMigrationsHistory`. No hay claves foráneas entre esquemas: los Guid entre módulos se validan en los casos de uso.
+**Esquemas de la base:** `access_control`, `audit`, `notifications`, `permissions`, `documents` y `wheelby`. Cada uno tiene su `__EFMigrationsHistory`. No hay claves foráneas entre esquemas: los Guid entre módulos se validan en los casos de uso.
 
 **Roles:** `Standard` y `Administrator` (`AccessControlRoles`). Políticas: `RequireStandard` y `RequireAdministrator`. El Administrador no opera como miembro: recibe 403 en `/vehicles` y `/reservations`.
 
-**Permiso de negocio:** publicar un vehículo exige `wheelby.publish-vehicle`, aprobado por un Administrador en Gestión de permisos y comprobado con `IPermissionChecker`.
+**Permisos de negocio**, aprobados por un Administrador en Gestión de permisos y comprobados con `IPermissionChecker`:
+
+- `wheelby.reserve-vehicle` (Verificación de cuenta): hace falta para reservar. Se pide con la cédula y la licencia adjuntas.
+- `wheelby.publish-vehicle` (Anfitrión): hace falta para publicar. Se pide con la verificación ya concedida, la matrícula adjunta y los términos `anfitrion-2026-12` aceptados.
+
+Los requisitos los declara cada `IPermissionDefinition` (Wheelby registra las suyas); el Core no conoce Wheelby. Ningún usuario queda verificado por defecto.
 
 ---
 
@@ -137,7 +140,8 @@ Fuente única: `Wheelby.Domain/Reservations/ReservationStateMachine.cs`. Detalle
 
 - **Prohibida explícita:** `InProgress → Cancelled` (409).
 - **Terminales:** `Completed` y `Cancelled`.
-- `Reservation.TransitionTo` es el **único** código que cambia `Status`. Además escribe en `ReservationStatusHistory` y emite `ReservationStatusChanged`, que se convierte en correo después de guardar.
+- `Reservation.TransitionTo` es el **único** código que cambia `Status`. Además escribe en `ReservationStatusHistory` y emite `ReservationStatusChanged`, que después de guardar pasa por el motor de notificaciones (bandeja y, si el usuario no lo desactivó, correo).
+- **Crear la reserva** (`Pending`) no es una transición: el caso de uso exige el vehículo (404), la cuenta verificada (403 `reservation.account-not-verified`), que no sea propio (403), que esté activo (409) y que no haya solape bloqueante (409).
 - **Reservas bloqueantes:** `Confirmed` e `InProgress`. La restricción `EXCLUDE no_blocking_overlap` cierra la carrera entre dos confirmaciones simultáneas (409 `vehicle.overlap`).
 - La suite de la Práctica 3 tiene una prueba por fila, la matriz de pares fuera de la tabla y una **prueba estructural** que copia la tabla a mano. Si cambias la tabla, actualiza esas pruebas y `docs/maquina-de-estados.md`.
 
@@ -147,7 +151,7 @@ Fuente única: `Wheelby.Domain/Reservations/ReservationStateMachine.cs`. Detalle
 
 ```bash
 cp .env.example .env            # PowerShell: Copy-Item .env.example .env
-docker compose up --build       # API en http://localhost:8080, Scalar en /scalar/v1
+docker compose up --build       # API en http://localhost:8080 (Scalar en /scalar/v1), app web en http://localhost:5173
 docker compose down             # conserva datos;  down -v los borra
 ```
 
@@ -158,7 +162,8 @@ docker compose down             # conserva datos;  down -v los borra
   ```bash
   docker compose exec postgres psql -U wheelby -d wheelby -c "SELECT \"To\", \"Status\", \"Body\" FROM notifications.\"QueuedEmails\" ORDER BY \"CreatedAt\" DESC LIMIT 5;"
   ```
-- **API externa:** ExchangeRate-API con `ExchangeRate__ApiKey`. La clave viaja en `Authorization: Bearer`, nunca en la URL ni en el log, y la tasa se cachea por par.
+- **API externa:** ExchangeRate-API con `ExchangeRate__ApiKey`. La clave viaja en `Authorization: Bearer`, nunca en la URL ni en el log, y la tasa se cachea por par. Sin clave o con una clave rechazada, la búsqueda con `currency` responde **503** (`exchange-rate.missing-key` o `exchange-rate.rejected-key`); con el servicio caído o sin cuota, **200** en DOP sin conversión.
+- **Al arrancar**, la API aplica las migraciones de cada módulo, crea el Administrador del `.env` y lleva la ciudad de los vehículos al nombre oficial del catálogo (los que no resuelve los avisa en el log).
 
 ### Pruebas
 
@@ -190,13 +195,21 @@ Convenciones de las pruebas:
 | `practica-2` y `-defecto-1` a `6` | `f94a718` | Gestión de permisos, suite y defectos plantados                                                                | —                                                                                                                                                                                           |
 | `practica-3` y `-defecto-1` a `4` | `5d889eb` | Módulo de negocio, suite de la máquina, prueba de integración con Permissions, defectos 1 a 4                  | En esa etiqueta, F2 a F4 dan 500 contra PostgreSQL (`IReadOnlySet.Contains` no se traducía a SQL). Se corrigió después (`4b1061d`) sin mover la etiqueta, por plazo. Estimación: 7.25 de 8. |
 | `practica-4`                      | `5e63db4` | Manejador de documentos, contenedor con un comando, volúmenes, API externa con clave por entorno, seis frentes | Falta en el README el «ejemplo real de respuesta» de la API externa. Estimación: entre 7.25 y 8 de 8.                                                                                       |
+| `practica-5`                      | `0725419` | Notificaciones, cola de correos con reintentos y reportes                                                      | —                                                                                                                                                                                           |
+| `asignacion-1`                    | `eacd709` | Bitácora de la sesión con el agente (asignación 1)                                                             | `docs/bitacora/bitacora-asignacion-1.md`                                                                                                                                                    |
+| `asignacion-2`                    | `487d3d1` | Bitácora de la sesión con el agente (asignación 2)                                                             | `docs/bitacora-asignacion-2.md`                                                                                                                                                             |
+| `asignacion-3`                    | `743eb4a` | Auditoría de la Práctica 5 y sus correcciones                                                                  | Etiqueta anotada. `docs/bitacora-asignacion-3.md`                                                                                                                                           |
+| `asignacion-4`                    | `f5020eb` | Historial de auditoría (Pieza 6 del Core)                                                                      | `docs/bitacora-asignacion-4.md`                                                                                                                                                             |
 
 Los commits de defecto **nunca** se integran a `main`: cuelgan solo de su etiqueta.
 
-Después de `practica-4` entraron a `main` (ninguna práctica lo evaluó todavía):
+Entre `practica-4` y `practica-5` entraron a `main`:
 
 - el frontend completo sobre la API real;
 - las prioridades 1 a 4 de `docs/wheelby/pendientes-backend.md`: detalle de reserva y vehículo, `GET /vehicles/mine`, disponibilidad, precio congelado, códigos de error estables, enums como texto, historial de estados, correos por transición (RF-NEG-07), documentos de la reserva (RF-NEG-10), editar y desactivar vehículos, tipo, ciudad y descripción, fotos, expiración de solicitudes con actor `System`, restricción `EXCLUDE` y reseñas.
+
+Después de `asignacion-4` entraron a `main` el frontend de notificaciones, reportes y auditoría, el contenedor del frontend, el rechazo controlado de la API externa sin clave y los ajustes de diciembre (ninguna etiqueta los evalúa todavía):
+
 - la limpieza de la caché de TanStack Query al cambiar de sesión (T2, ajustes de diciembre);
 - eliminar notificaciones leídas, una o todas (`DELETE /notifications/{id}` y `/notifications/read`, T5);
 - el catálogo de 158 municipios (`GET /cities`), la ciudad obligatoria del catálogo al publicar y la normalización al arrancar (T3);
@@ -211,13 +224,15 @@ Ordenados por prioridad sugerida.
 1. **Lint del frontend con 5 errores** (`npm run lint`; el build sí pasa).
    - 3 son `react-refresh/only-export-components` en `src/frontend/src/components/ui/badge.tsx`, `button.tsx` y `tabs.tsx`: exportan funciones junto al componente.
    - 2 son `react-hooks/immutability` en `src/frontend/src/features/auth/shared/layout/hooks/useAuthMotionForms.ts` (líneas 60 y 134), que modifica un valor que React no permite modificar. Este conviene revisarlo.
-2. **El frontend no está en el README principal ni en el compose.** Se arranca aparte con `npm install` y `npm run dev` (puerto 5173), según `src/frontend/README.md`, que el README principal no enlaza. `.dockerignore` excluye `src/frontend`. Si una práctica evalúa la app completa desde el README, hay que documentarlo o contenedorizarlo.
-3. **Comportamiento de la API externa cambió después de `practica-4`:** sin clave o con el proveedor caído, la búsqueda ya no responde 503 sino **200 en DOP sin conversión** (el README sección 6.1 ya lo dice). Si una práctica futura vuelve a pedir «rechazo controlado», hay que justificarlo o revisarlo. El comentario de `ExchangeRate__ApiKey` en `.env.example` todavía dice «responde 503»: está desactualizado.
-4. **Convención de fechas sin decidir** (`docs/wheelby/pendientes-backend.md`): la reserva es por día o por instante UTC. Con usuarios en UTC−4, una reserva «del 20 al 22» puede empezar el 19 a las 20:00 hora local.
-5. **Prueba de rutas que no comprueba nada:** en `src/backend/src/Domain/Wheelby/Wheelby.Test/Infrastructure/EndpointRouteTests.cs`, la prueba de `/admin/reservations` hace `if (rutasAdmin.Count == 0) return;`. Leer `EndpointDataSource` del contenedor sin arrancar la app devuelve una lista vacía, así que la prueba pasa sin verificar. La forma correcta es la de `Documents.Test/Infrastructure/DocumentEndpointRouteTests.cs`: leer `((IEndpointRouteBuilder)app).DataSources` y exigir el número exacto de endpoints.
-6. **Ejemplo real de la API externa** pendiente en el README, si se quiere completar para una entrega futura.
-7. **Fuera de alcance por ahora:** promedio de calificación en la ficha y cualquier cambio del frontend que no esté en una tarea asignada. **La verificación de identidad (cuenta y anfitrión) entra en T4 de los ajustes de diciembre.** **La auditoría de documentos (RF-DOC-06) entra en la Asignación 4** (historial de auditoría). **Los reportes entran en la Práctica 5** (sección 12).
-8. **README desactualizado en pruebas:** dice 234 pruebas y hoy son 278. Se corrige en la Práctica 5.
+2. **Convención de fechas sin decidir** (`docs/wheelby/pendientes-backend.md`): la reserva es por día o por instante UTC. Con usuarios en UTC−4, una reserva «del 20 al 22» puede empezar el 19 a las 20:00 hora local.
+3. **Prueba de rutas que no comprueba nada:** en `src/backend/src/Domain/Wheelby/Wheelby.Test/Infrastructure/EndpointRouteTests.cs`, la prueba de `/admin/reservations` hace `if (rutasAdmin.Count == 0) return;`. Leer `EndpointDataSource` del contenedor sin arrancar la app devuelve una lista vacía, así que la prueba pasa sin verificar. La forma correcta es la de `Documents.Test/Infrastructure/DocumentEndpointRouteTests.cs`: leer `((IEndpointRouteBuilder)app).DataSources` y exigir el número exacto de endpoints.
+4. **Ejemplo real de la API externa** pendiente en el README, si se quiere completar para una entrega futura.
+5. **Notificaciones de verificación:** las de aprobación o rechazo de `wheelby.reserve-vehicle` abren `/perfil/anfitrion`, como las de anfitrión. El tipo de notificación no distingue el permiso y el cliente no decide con el texto; arreglarlo pide un tipo propio o el código del permiso en la notificación.
+6. **"Mis solicitudes" en `/perfil/anfitrion`** cuenta todas las solicitudes de permiso del usuario, incluidas las de verificación, aunque su subtítulo dice "para ser anfitrión".
+7. **Historial publicado:** quedan 4 commits squash muy grandes y unos 20 con otro formato de mensaje. No se reescriben (sección 2.1).
+8. **Fuera de alcance por ahora:** promedio de calificación en la ficha y cualquier cambio del frontend que no esté en una tarea asignada.
+
+Resueltos después de `practica-4`: el frontend entró al compose y al README (servicio `web`); la API externa volvió a rechazar con 503 sin clave; el README dice el número real de pruebas; la verificación de cuenta y anfitrión entró en T4; la auditoría (RF-DOC-06 incluido) en la Asignación 4 y los reportes en la Práctica 5.
 
 ---
 
@@ -257,7 +272,7 @@ Ordenados por prioridad sugerida.
 
 ## 9. Frontend
 
-- **Arranque:** `cd src/frontend && npm install && npm run dev` (http://localhost:5173), con la API corriendo. La URL de la API va en `VITE_API_URL` (`src/frontend/.env.example`).
+- **Arranque:** `docker compose up --build` lo construye y lo sirve con nginx en http://localhost:5173 (servicio `web`, `src/frontend/Dockerfile`). Para desarrollar con recarga en caliente: `docker compose stop web` y, en `src/frontend`, `npm install && npm run dev`. La URL de la API va en `VITE_API_URL` (se fija al compilar).
 - **Activación de cuentas desde el frontend:** el estudiante pone en su `.env` de la raíz `App__ActivationUrl=http://localhost:5173/auth/activar`. El agente no edita `.env` (sección 2.3).
 - **Errores:** el cliente decide con `extensions.code` del `problem+json`, nunca con el texto de `detail`. Tabla de códigos en `docs/wheelby/README.md`.
 - **Navegación:** todo lo visible vive en la ruta o en su query string. Mapa de rutas en `src/frontend/README.md`.
@@ -279,7 +294,13 @@ Ordenados por prioridad sugerida.
 | Defectos plantados de cada práctica y qué prueba los detecta | `README.md` sección «Defectos»              |
 | Criterios de aceptación de la Práctica 5                     | `docs/criterios-notificaciones-reportes.md` |
 | Diseño y orden de trabajo de la Práctica 5                   | `docs/practica-5/tarea-agente.md`           |
-| Notificaciones: diseño y verificación (lo crea la P5)        | `docs/notificaciones/README.md`             |
+| Notificaciones: diseño y verificación                        | `docs/notificaciones/README.md`             |
+| Auditoría: diseño y verificación                             | `docs/auditoria/README.md`                  |
+| Verificación de cuenta y anfitriones (reglas, rutas, errores) | `README.md` sección 15                     |
+| Municipios (`GET /cities`, alias, normalización)             | `README.md` sección 4, "Ciudad del vehículo" |
+| Planes y bitácora de los ajustes de diciembre                | `docs/ajustes-diciembre/` y `docs/bitacora-ajustes-diciembre.md` |
+| Bitácoras de las asignaciones                                | `docs/bitacora/` y `docs/bitacora-asignacion-*.md` |
+| Visión general del proyecto                                  | `docs/futura-info/README.md`                |
 
 ---
 
@@ -297,7 +318,7 @@ Ordenados por prioridad sugerida.
 
 ## 12. Práctica 5: notificaciones, cola de correos y reportes
 
-**Qué se entrega:** la etiqueta `practica-5`, el último hito del cuatrimestre.
+**Entregada** con la etiqueta `practica-5` (`0725419`). Lo que sigue queda como referencia del diseño.
 
 | Pieza           | Requisitos     | Resumen                                                                                                                                                                                                                                                                                                                                                          |
 | --------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -308,7 +329,7 @@ Ordenados por prioridad sugerida.
 **Decisiones ya tomadas** (no se discuten en la implementación):
 
 - Los correos de cuenta (activación, recuperación) **no** son notificaciones: siguen por `IEmailQueue`, sin bandeja y sin respetar la preferencia.
-- Solo backend. El frontend se trabaja después, sobre la API terminada y en una tarea propia.
+- Solo backend. El frontend se hizo después, sobre la API terminada y en una tarea propia.
 - Notificar es un efecto secundario posterior al guardado, igual que RF-NEG-07: no es outbox, y se documenta.
 
 **Fuentes de verdad, en este orden:** `docs/criterios-notificaciones-reportes.md` → `docs/practica-5/tarea-agente.md` → este archivo.
