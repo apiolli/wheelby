@@ -13,7 +13,7 @@ import CountUp from "@/features/admin/components/CountUp";
 import { formatPrice } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import type { VehicleRevenueReportRow } from "@/types/types";
-import { useReportRange } from "../range";
+import { REPORT_RANGE, toApiRange, useDayRange } from "../range";
 import BarList from "./BarList";
 import RangePicker from "./RangePicker";
 import RevenueTable from "./RevenueTable";
@@ -29,7 +29,8 @@ export default function RevenueReport({
 }: {
   linkToVehicle: boolean;
 }) {
-  const { api } = useReportRange();
+  const { range } = useDayRange(REPORT_RANGE);
+  const api = toApiRange(range);
   const { table } = useChartView();
   const report = useQuery({
     queryKey: queryKeys.revenueReport(api.from, api.to),
@@ -41,7 +42,7 @@ export default function RevenueReport({
 
   return (
     <div className="grid gap-6">
-      <RangePicker />
+      <RangePicker config={REPORT_RANGE} />
 
       {!data ? (
         report.isError ? (
