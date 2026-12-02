@@ -16,6 +16,7 @@ Programación III · ITLA · 2026-C-3 · Asignación 4
 
 1. [Requisitos](#1-requisitos)
 2. [Contenedor](#2-contenedor)
+   - [Frontend](#frontend)
 3. [Correos de activación y recuperación](#3-correos-de-activación-y-recuperación)
 4. [Los seis frentes](#4-los-seis-frentes)
 5. [Manejador de documentos](#5-manejador-de-documentos)
@@ -84,16 +85,18 @@ Para que los correos de activación y de recuperación lleguen de verdad, abre `
 docker compose up --build
 ```
 
-La primera vez descarga las imágenes y compila (unos minutos). Arrancan tres servicios:
+La primera vez descarga las imágenes y compila (unos minutos). Arrancan cuatro servicios:
 
 | Servicio   | Qué hace                                                                 | Puerto publicado |
 | ---------- | ------------------------------------------------------------------------ | ---------------- |
 | `postgres` | PostgreSQL 17. Queda `healthy` antes de que arranque la API              | ninguno          |
 | `api`      | La API. Aplica las migraciones de todos los módulos y crea el Administrador | **8080**         |
 | `worker`   | Envía los correos pendientes de la cola cada 10 segundos, sin parar, y expira solicitudes de reserva vencidas | ninguno          |
+| `web`      | La app web (frontend), compilada y servida con nginx (sección [Frontend](#frontend)) | **5173**         |
 
-**Solo la API publica un puerto.** Compruébalo en otra terminal con `docker compose ps`.
+**Solo la API y la app web publican un puerto.** Compruébalo en otra terminal con `docker compose ps`.
 
+- App web: **`http://localhost:5173`**
 - API: `http://localhost:8080`
 - Documentación interactiva (Scalar): **`http://localhost:8080/scalar/v1`**
 
@@ -113,6 +116,35 @@ Los datos viven en dos volúmenes con nombre: `wheelby-pgdata` (la base) y `whee
 3. Vuelve a levantarlo con `docker compose up`.
 4. Inicia sesión con el mismo usuario → **200**.
 5. `GET /documents` lista el documento y `GET /documents/{id}/content` lo descarga con el mismo contenido.
+
+---
+
+## Frontend
+
+La app web (React + Vite, en `src/frontend`) se levanta con el mismo comando que el resto: **`docker compose up --build`** construye la imagen del servicio `web` y la sirve con nginx en **`http://localhost:5173`**. No hace falta instalar Node.
+
+- **Origen y puerto.** Se publica en 5173 porque es el origen que la API ya permite por CORS (`Cors__AllowedOrigins__0`, sección 8). Si cambias `WEB_PORT`, agrega ese origen a la API.
+- **URL de la API.** El navegador la llama en `http://localhost:8080`. Si cambias `API_PORT`, pon la misma URL en `VITE_API_URL` y reconstruye (`docker compose up --build`): Vite la fija al compilar. No es un secreto.
+- **Enlace del correo de activación.** Para que el enlace del correo abra la app en lugar de la API, pon en `.env`:
+
+  ```
+  App__ActivationUrl=http://localhost:5173/auth/activar
+  ```
+
+  La página llama a `POST /auth/activate` y lleva al inicio de sesión. Con el valor de ejemplo (`http://localhost:8080/auth/activate`) el enlace apunta a la API, como en la sección 3.
+- **Rutas al recargar.** nginx devuelve `index.html` para cualquier ruta de la app, así que recargar en `/vehiculos/<id>` o `/admin/auditoria` funciona.
+- **La imagen solo lleva el build.** El `.env` del frontend no entra en ella (`src/frontend/.dockerignore`). Compruébalo con `docker compose run --rm web ls -a /usr/share/nginx/html`, que lista solo los archivos compilados.
+
+### Modo desarrollo, sin Docker
+
+Con la API corriendo (`docker compose up --build`), detén el servicio `web` para liberar el puerto 5173 (`docker compose stop web`) y, desde `src/frontend`:
+
+```bash
+npm install
+npm run dev      # http://localhost:5173, con recarga en caliente
+```
+
+Requiere Node `^20.19.0 || >=22.12.0`. Rutas, estructura y decisiones del frontend: [src/frontend/README.md](src/frontend/README.md).
 
 ---
 
@@ -718,6 +750,8 @@ Todas se definen en **`.env`** (copia de `.env.example`). Ningún valor real est
 | `ExchangeRate__CacheMinutes` | No (60) | Minutos que se guarda cada tasa en memoria | API |
 | `OpenApi__Enabled` | No (el compose la pone en `true`) | Publica Scalar y OpenAPI fuera de `Development` | API |
 | `Cors__AllowedOrigins__0` | No (`http://localhost:5173`) | Origen permitido para el frontend | API |
+| `WEB_PORT` | No (5173) | Puerto de la app web en tu máquina. Debe coincidir con el origen permitido por CORS y con `App__ActivationUrl` | Docker Compose |
+| `VITE_API_URL` | No (`http://localhost:8080`) | URL de la API que usa el navegador. Se fija al construir la imagen `web`; no es un secreto | Docker Compose (build de `web`) |
 
 Si falta una obligatoria, `docker compose up` se detiene y dice cuál. Si la clave JWT es corta o la contraseña del Administrador no cumple la política, la API no arranca y el log (`docker compose logs api`) dice el motivo, sin mostrar el valor.
 
@@ -779,7 +813,7 @@ Sal con `\q`.
 <raíz del repositorio>/
 ├─ Dockerfile                        Imagen de la API y del Worker (y etapa de pruebas)
 ├─ .dockerignore
-├─ docker-compose.yml                postgres, api y worker con un solo comando
+├─ docker-compose.yml                postgres, api, worker y web con un solo comando
 ├─ .env.example                      Plantilla del .env (solo valores de ejemplo)
 ├─ docs/
 │  ├─ maquina-de-estados.md          Máquinas de estados de la Reserva y de los Permisos
@@ -792,6 +826,7 @@ Sal con `\q`.
 │  ├─ practica-5/tarea-agente.md     Diseño y orden de trabajo de la Práctica 5
 │  └─ bitacora-asignacion-2.md       Bitácora de la sesión con el agente
 └─ src/
+   ├─ frontend/                      App web (React + Vite), servicio web del compose: Dockerfile, nginx.conf y su README
    └─ backend/
       ├─ Wheelby.slnx
       └─ src/
