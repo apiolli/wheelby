@@ -39,6 +39,7 @@ import {
   AuditEntity,
   AuditWhen,
 } from "../components/AuditParts";
+import AuditSheet from "../components/AuditSheet";
 import AuditFilterBar, {
   type AuditFieldErrors,
 } from "../components/AuditFilterBar";
@@ -51,7 +52,11 @@ const PAGE_SIZE = 20;
 // sondeo: se refresca con "Actualizar" o al volver a la pestaña.
 export default function AuditSection() {
   const [params, setParams] = useSearchParams();
-  const { filters, page, invalid } = parseAuditParams(params);
+  const { filters, page, invalid, entryId } = parseAuditParams(params);
+  // Se conserva al cerrar para que el panel no se vacíe durante su animación de salida.
+  const [lastEntryId, setLastEntryId] = useState(entryId);
+  if (entryId && entryId !== lastEntryId) setLastEntryId(entryId);
+  const sheetId = entryId ?? lastEntryId;
   const users = useAllUsers();
   const lookup = useUserLookup();
   const now = useNow(30_000);
@@ -230,6 +235,19 @@ export default function AuditSection() {
           className="mt-6"
         />
       )}
+
+      <AuditSheet
+        id={sheetId}
+        open={Boolean(entryId)}
+        onOpenChange={(open) => {
+          if (open) return;
+          const next = new URLSearchParams(params);
+          next.delete("registro");
+          setParams(next);
+        }}
+        cached={data?.items.find((e) => e.id === sheetId)}
+        lookup={lookup}
+      />
     </>
   );
 }
