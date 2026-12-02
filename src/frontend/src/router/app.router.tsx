@@ -20,6 +20,7 @@ import {
   HostRevenuePage,
   HostRoute,
   LegalPage,
+  PoliciesPage,
   MyVehiclesPage,
   NotificationsPage,
   ProfilePage,
@@ -53,6 +54,8 @@ export const router = createBrowserRouter([
       // Públicas para todos (con o sin sesión): textos legales.
       { path: "terminos", element: <LegalPage doc="terminos" /> },
       { path: "privacidad", element: <LegalPage doc="privacidad" /> },
+      // T4: política de reservas (#reservas) y de anfitriones (#anfitriones), pública.
+      { path: "politicas", element: <PoliciesPage /> },
       // Públicas: solo las páginas de acceso.
       {
         path: "/auth",
