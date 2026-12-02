@@ -1,18 +1,15 @@
-import type { ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 import { m } from "motion/react";
 import {
   BadgeCheck,
   CircleAlert,
   Clock,
   KeyRound,
-  LoaderCircle,
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "react-router";
 
 import { errorMessage } from "@/api/errors";
-import { requestPermission } from "@/api/wheelby.api";
 import SectionHeading from "@/components/custom/SectionHeading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -22,26 +19,16 @@ import MyRequestsReport from "@/features/reports/components/MyRequestsReport";
 import { features } from "@/lib/features";
 import { formatDate } from "@/lib/format";
 import { ENTER } from "@/lib/motion";
-import { PUBLISH_VEHICLE } from "@/lib/permissions";
-import { queryKeys } from "@/lib/query-keys";
 import { DOCUMENT_FORMATS_LABEL } from "@/lib/schemas";
-import { showToast } from "@/stores/session.store";
 import DocumentsManager from "../components/DocumentsManager";
+import HostApplicationSheet from "../components/HostApplicationSheet";
 
 // Ser anfitrión = tener el permiso wheelby.publish-vehicle, que concede un Administrador. La
 // tarjeta tiene cuatro variantes según la última solicitud; debajo, los documentos propios.
+// RF-ANF-01: pedirlo exige requisitos, así que los botones abren el formulario (HostApplicationSheet).
 export default function HostSection() {
-  const queryClient = useQueryClient();
   const requests = useHostStatus();
-
-  const apply = useMutation({
-    mutationFn: () => requestPermission(PUBLISH_VEHICLE),
-    onSuccess: () => {
-      showToast("Enviamos tu solicitud. Te avisaremos cuando la revisemos");
-      return queryClient.invalidateQueries({ queryKey: queryKeys.myRequests });
-    },
-    onError: (err) => showToast(errorMessage(err)),
-  });
+  const [applying, setApplying] = useState(false);
 
   const { request, status } = requests;
 
@@ -50,12 +37,9 @@ export default function HostSection() {
       variant={variant}
       size="lg"
       className="rounded-full"
-      onClick={() => apply.mutate()}
-      disabled={apply.isPending}
-      aria-busy={apply.isPending}
+      onClick={() => setApplying(true)}
     >
-      {apply.isPending && <LoaderCircle className="animate-spin" />}
-      {apply.isPending ? "Enviando…" : label}
+      {label}
     </Button>
   );
 
@@ -144,6 +128,8 @@ export default function HostSection() {
           )}
         </HostCard>
       )}
+
+      <HostApplicationSheet open={applying} onOpenChange={setApplying} />
 
       <div className="mt-10">
         <MyRequestsReport />
